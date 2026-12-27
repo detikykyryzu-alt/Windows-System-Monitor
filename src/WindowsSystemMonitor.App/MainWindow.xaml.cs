@@ -16,10 +16,21 @@ public partial class MainWindow : Window
         {
             Metrics.Add(new MetricRow(
                 sensor.DisplayName,
-                sensor.Category.ToString(),
+                GetCategoryName(sensor.Category),
                 sensor.Unit));
         }
 
         DataContext = this;
     }
+
+    private static string GetCategoryName(SensorCategory category) => category switch
+    {
+        SensorCategory.Cpu => "Процессор",
+        SensorCategory.Gpu => "Видеокарта",
+        SensorCategory.Memory => "Память",
+        SensorCategory.Storage => "Накопители",
+        SensorCategory.Network => "Сеть",
+        SensorCategory.Cooling => "Вентиляторы",
+        _ => "Другое"
+    };
 }
