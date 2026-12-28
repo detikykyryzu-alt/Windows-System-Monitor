@@ -1,4 +1,5 @@
 using System.IO;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -114,13 +115,13 @@ public sealed class SettingsWindow : Window
             var details = result.UpdateAvailable
                 ? $"Доступна версия {result.LatestVersion}.\\n\\n{result.ReleaseNotes}"
                 : result.Message;
-            MessageBox.Show(this,
-                $"Установленная версия: {result.CurrentVersion}\\nПоследняя версия: {result.LatestVersion}\\n\\n{details}",
+            var choice = MessageBox.Show(this,
+                $"Установленная версия: {result.CurrentVersion}\\nПоследняя версия: {result.LatestVersion}\\n\\n{details}\\n\\nОткрыть страницу GitHub Releases?",
                 "Обновления Windows System Monitor",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            status.Text = result.UpdateAvailable
-                ? "Новая версия найдена. Страница релиза: github.com/detikykyryzu-alt/Windows-System-Monitor/releases"
-                : result.Message;
+                MessageBoxButton.YesNo, MessageBoxImage.Information);
+            if (choice == MessageBoxResult.Yes && Uri.TryCreate(result.ReleaseUrl, UriKind.Absolute, out var releaseUri))
+                Process.Start(new ProcessStartInfo(releaseUri.AbsoluteUri) { UseShellExecute = true });
+            status.Text = result.Message;
             return;
         }
 
