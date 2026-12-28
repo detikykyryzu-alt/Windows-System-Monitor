@@ -168,8 +168,10 @@ public partial class WebView2PrototypeWindow : Window
     {
         Topmost = settings.TryGetValue("behavior.topmost", out var topmostValue) &&
                   bool.TryParse(topmostValue, out var topmost) && topmost;
-        dragLocked = settings.TryGetValue("layout.lock", out var lockValue) &&
-                     bool.TryParse(lockValue, out var isLocked) && isLocked;
+        dragLocked = (settings.TryGetValue("layout.lock", out var lockValue) &&
+                      bool.TryParse(lockValue, out var isLocked) && isLocked) ||
+                     (settings.TryGetValue("behavior.lockDrag", out var behaviorLockValue) &&
+                      bool.TryParse(behaviorLockValue, out var isBehaviorLocked) && isBehaviorLocked);
         var resizeEnabled = !settings.TryGetValue("layout.resize", out var resizeValue) ||
                             !bool.TryParse(resizeValue, out var canResize) || canResize;
         ResizeMode = resizeEnabled ? System.Windows.ResizeMode.CanResize : System.Windows.ResizeMode.NoResize;
