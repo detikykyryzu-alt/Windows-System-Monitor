@@ -200,6 +200,7 @@ public partial class MainWindow : Window
                 cardPadding * densityScale, cardPadding * densityScale);
 
         ApplyGraphSettings();
+        ApplyTemperatureUnits();
         var showUnavailable = LoadBooleanSetting("sensors.unavailable", fallback: true);
         foreach (var metric in Metrics)
             metric.SetShowUnavailable(showUnavailable);
@@ -222,6 +223,13 @@ public partial class MainWindow : Window
         _telemetry?.SetInterval(TimeSpan.FromMilliseconds(
             int.Parse(settings.Interval.Split(' ')[0], System.Globalization.CultureInfo.InvariantCulture)));
         ApplyGraphSettings();
+    }
+
+    private void ApplyTemperatureUnits()
+    {
+        var unit = LoadStringSetting("sensors.units", "Авто");
+        foreach (var metric in Metrics)
+            metric.SetTemperatureUnit(unit);
     }
 
     private void ApplyGraphSettings()
@@ -897,6 +905,10 @@ public partial class MainWindow : Window
             var showUnavailable = LoadBooleanSetting("sensors.unavailable", fallback: true);
             foreach (var metric in Metrics)
                 metric.SetShowUnavailable(showUnavailable);
+        }
+        else if (key == "sensors.units")
+        {
+            ApplyTemperatureUnits();
         }
         else if (key == "diagnostics.report")
         {
