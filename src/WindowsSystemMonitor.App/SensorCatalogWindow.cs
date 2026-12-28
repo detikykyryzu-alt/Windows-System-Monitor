@@ -163,9 +163,15 @@ public sealed class SensorCatalogWindow : Window
                 (card.Tag as string)?.Contains(term, StringComparison.CurrentCultureIgnoreCase) == true
                     ? Visibility.Visible : Visibility.Collapsed;
         foreach (var heading in rows.Children.OfType<TextBlock>())
+        {
+            var category = heading.Text.Split(" (", 2)[0];
+            var hasVisibleSensor = rows.Children.OfType<Border>().Any(card =>
+                card.Visibility == Visibility.Visible &&
+                (card.Tag as string)?.Contains(category, StringComparison.CurrentCultureIgnoreCase) == true);
             heading.Visibility = string.IsNullOrWhiteSpace(term) ||
-                heading.Text.Contains(term, StringComparison.CurrentCultureIgnoreCase)
+                heading.Text.Contains(term, StringComparison.CurrentCultureIgnoreCase) || hasVisibleSensor
                     ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     private static Dictionary<string, string> LoadSettings()
