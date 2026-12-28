@@ -8,7 +8,7 @@
   --text: #f2f5ff;
   --muted: #9caac1;
   --line: rgba(177, 198, 235, .17);
-  --panel-background: var(--panel-background);
+  --panel-background: rgba(12, 18, 32, .84);
   --card-radius: 10px;
   --panel-radius: 17px;
   --border-alpha: .45;
