@@ -684,7 +684,7 @@ public partial class MainWindow : Window
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(
-                @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
             return Convert.ToInt32(key?.GetValue("AppsUseLightTheme", 0) ?? 0) == 1;
         }
         catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or IOException)
