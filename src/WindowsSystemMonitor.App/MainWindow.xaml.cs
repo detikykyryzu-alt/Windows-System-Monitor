@@ -655,7 +655,7 @@ public partial class MainWindow : Window
 
         foreach (var text in FindVisualChildren<TextBlock>(WidgetSurface))
         {
-            text.Foreground = text.Tag as string switch
+            text.Foreground = (text.Tag as string) switch
             {
                 "MetricCategory" or "MetricUnit" => new SolidColorBrush(secondary),
                 "MetricState" => new SolidColorBrush(state),
