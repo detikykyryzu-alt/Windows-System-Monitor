@@ -176,6 +176,12 @@ public partial class WebView2PrototypeWindow : Window
             Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
             ApplyHotkeySetting(LoadSettingsHub().GetValueOrDefault("behavior.hotkeys", "Отключены"));
             UpdateFullscreenBehavior();
+            if (Environment.GetCommandLineArgs().Contains("--start-hidden", StringComparer.Ordinal) &&
+                trayIcon is not null)
+            {
+                hiddenByUser = true;
+                Hide();
+            }
         }
         catch (Exception error)
         {
@@ -1308,7 +1314,10 @@ public partial class WebView2PrototypeWindow : Window
                 var settings = LoadSettingsHub();
                 var showAfterLogin = !settings.TryGetValue("general.login", out var loginValue) ||
                                      !bool.TryParse(loginValue, out var show) || show;
-                var arguments = showAfterLogin ? "--webview2-prototype" : "--start-hidden --webview2-prototype";
+                var trayEnabled = !settings.TryGetValue("general.tray", out var trayValue) ||
+                                  !bool.TryParse(trayValue, out var tray) || tray;
+                var startHidden = !showAfterLogin && trayEnabled;
+                var arguments = startHidden ? "--start-hidden --webview2-prototype" : "--webview2-prototype";
                 runKey.SetValue("WindowsSystemMonitor", $"\"{executable}\" {arguments}");
             }
             else
