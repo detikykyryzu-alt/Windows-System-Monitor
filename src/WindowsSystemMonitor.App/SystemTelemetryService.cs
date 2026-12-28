@@ -21,7 +21,14 @@ public sealed class SystemTelemetryService : IDisposable
     private bool hasNetworkBaseline;
     private volatile bool hardwareEnabled = true;
 
-    public IReadOnlyList<HardwareSensorDescriptor> SensorCatalog => hardware?.SensorCatalog ?? Array.Empty<HardwareSensorDescriptor>();
+    public IReadOnlyList<HardwareSensorDescriptor> SensorCatalog
+    {
+        get
+        {
+            lock (hardwareGate)
+                return hardware?.SensorCatalog ?? Array.Empty<HardwareSensorDescriptor>();
+        }
+    }
     public string? LastError { get; private set; }
     public string HardwareProviderStatus => hardware?.Status ?? "LibreHardwareMonitor: ещё не инициализирован";
 
@@ -29,9 +36,14 @@ public sealed class SystemTelemetryService : IDisposable
     {
         return Task.Run<IReadOnlyList<HardwareSensorDescriptor>>(() =>
         {
-            var source = GetHardware();
-            _ = source.ReadSamples();
-            return source.SensorCatalog;
+            lock (hardwareGate)
+            {
+                if (disposed)
+                    return Array.Empty<HardwareSensorDescriptor>();
+                var source = hardware ??= new HardwareSensorService();
+                _ = source.ReadSamples();
+                return source.SensorCatalog;
+            }
         });
     }
 
@@ -45,7 +57,10 @@ public sealed class SystemTelemetryService : IDisposable
 
     public void SetInterval(TimeSpan interval)
     {
-        timer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(interval.TotalMilliseconds, 250, 10000));
+        var next = TimeSpan.FromMilliseconds(Math.Clamp(interval.TotalMilliseconds, 250, 10000));
+        // Avoid restarting DispatcherTimer when the effective interval is unchanged.
+        if (timer.Interval != next)
+            timer.Interval = next;
     }
 
     /// <summary>
@@ -108,7 +123,7 @@ public sealed class SystemTelemetryService : IDisposable
 
                 if (hardwareEnabled)
                 {
-                    foreach (var sample in GetHardware().ReadSamples())
+                    foreach (var sample in ReadHardwareSamples())
                         current[sample.Key] = sample.Value;
                 }
 
@@ -131,13 +146,14 @@ public sealed class SystemTelemetryService : IDisposable
         }
     }
 
-    private HardwareSensorService GetHardware()
+    private IReadOnlyDictionary<string, MetricSample> ReadHardwareSamples()
     {
         lock (hardwareGate)
         {
             if (disposed)
-                throw new ObjectDisposedException(nameof(SystemTelemetryService));
-            return hardware ??= new HardwareSensorService();
+                return new Dictionary<string, MetricSample>(StringComparer.Ordinal);
+            hardware ??= new HardwareSensorService();
+            return hardware.ReadSamples();
         }
     }
 
