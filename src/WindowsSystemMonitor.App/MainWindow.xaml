@@ -97,7 +97,7 @@
                 </ItemsControl>
             </ScrollViewer>
 
-            <TextBlock Grid.Row="3"
+            <TextBlock Grid.Row="2"
                        Text="Перетащите карточку, чтобы изменить порядок"
                        Foreground="{StaticResource SecondaryText}"
                        FontSize="9" TextAlignment="Center"
