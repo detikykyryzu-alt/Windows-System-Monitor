@@ -11,25 +11,43 @@
   <div class="widget" id="widget">
     <header class="topbar">
       <span class="live-indicator" aria-label="Мониторинг активен"></span>
+      <span class="app-title">Системный монитор</span>
       <span class="topbar-spacer"></span>
       <button class="settings-button" id="settingsButton" type="button" title="Настройки" aria-label="Настройки">⚙</button>
     </header>
 
     <section class="settings-panel" id="settingsPanel" hidden>
-      <div class="settings-heading">Внешний вид прототипа</div>
-      <label class="setting-row">
-        <span>Прозрачность панели</span>
-        <input id="panelOpacity" type="range" min="35" max="96" value="82">
-      </label>
-      <label class="setting-row">
-        <span>Прозрачность карточек</span>
-        <input id="cardOpacity" type="range" min="25" max="95" value="62">
-      </label>
-      <label class="setting-row">
-        <span>Расстояние между карточками</span>
-        <input id="cardGap" type="range" min="2" max="16" value="7">
-      </label>
-      <p class="settings-note">Это временные настройки визуального прототипа.</p>
+      <nav class="settings-tabs" aria-label="Разделы настроек">
+        <button class="settings-tab active" data-tab="appearance" type="button">Внешний вид</button>
+        <button class="settings-tab" data-tab="sensors" type="button">Датчики</button>
+      </nav>
+
+      <section class="settings-page" id="appearancePage">
+        <div class="settings-heading">Внешний вид</div>
+        <label class="setting-row">
+          <span>Прозрачность панели</span>
+          <input id="panelOpacity" type="range" min="35" max="96" value="82">
+        </label>
+        <label class="setting-row">
+          <span>Прозрачность карточек</span>
+          <input id="cardOpacity" type="range" min="25" max="95" value="62">
+        </label>
+        <label class="setting-row">
+          <span>Расстояние между карточками</span>
+          <input id="cardGap" type="range" min="2" max="16" value="7">
+        </label>
+        <p class="settings-note">Прозрачность и интервал синхронизируются с настройками приложения.</p>
+      </section>
+
+      <section class="settings-page" id="sensorsPage" hidden>
+        <div class="settings-heading">Каталог показателей</div>
+        <input class="catalog-search" id="catalogSearch" type="search" placeholder="Поиск датчика или устройства">
+        <select class="catalog-category" id="catalogCategory" aria-label="Категория датчиков">
+          <option value="">Все категории</option>
+        </select>
+        <div class="catalog-count" id="catalogCount">Обнаружение датчиков…</div>
+        <div class="catalog-list" id="catalogList"></div>
+      </section>
     </section>
 
     <main class="metrics" id="metrics" aria-live="polite"></main>
