@@ -26,15 +26,18 @@ public sealed class SettingsWindow : Window
     // disable them until their behavior is wired to a real application subsystem.
     private static readonly HashSet<string> PendingSettings = new(StringComparer.Ordinal)
     {
-        "layout.mode",
-        "display.dpi", "display.portrait",
-        "performance.perSensor", "performance.hidden"
+        "layout.mode", "layout.free",
+        "sensors.thresholds", "cards.threshold",
+        "display.target", "display.profiles", "display.dpi", "display.portrait",
+        "performance.perSensor", "performance.hidden",
+        "diagnostics.approval"
     };
     private readonly Section[] sections;
+    private readonly bool webView2Capabilities;
 
-    public SettingsWindow(double opacity, Action<string,string>? onChanged=null)
+    public SettingsWindow(double opacity, Action<string,string>? onChanged=null, bool supportsWebView2Capabilities=false)
     {
-        changed=onChanged; values=Load(); sections=Build();
+        changed=onChanged; webView2Capabilities=supportsWebView2Capabilities; values=Load(); sections=Build();
         sections[3] = sections[3] with { Items = sections[3].Items
             .Concat(DefaultSensorCatalog.Create().Select(sensor =>
                 Check($"sensors.visible.{sensor.Id}", sensor.DisplayName, "true", $"Показывать карточку • {sensor.Unit}")))
@@ -83,17 +86,27 @@ public sealed class SettingsWindow : Window
         {
             var row=new DockPanel();
             var text=new StackPanel(); text.Children.Add(new TextBlock{Text=item.Name,FontWeight=FontWeights.SemiBold});
-            var note = PendingSettings.Contains(item.Key)
+            var note = IsPending(item.Key)
                 ? item.Note + " • Пока не реализовано — параметр отключён."
                 : item.Note;
             text.Children.Add(new TextBlock{Text=note,Foreground=Brush("#98A4B9"),FontSize=11,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,10,0)});
             row.Children.Add(text);
             var control=ControlFor(item);
-            if (PendingSettings.Contains(item.Key)) control.IsEnabled = false;
+            if (IsPending(item.Key)) control.IsEnabled = false;
             DockPanel.SetDock(control,Dock.Right); row.Children.Add(control);
             page.Children.Add(new Border{Tag=$"{item.Name} {item.Note} {item.Key}",Background=Brush("#191F2D"),BorderBrush=Brush("#303B50"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(14),Margin=new Thickness(0,0,0,9),Child=row});
         }
         page.Children.Add(new TextBlock{Text="Изменения активных параметров сохраняются автоматически. Отключённые пункты будут включены после реализации и проверки соответствующей функции.",Foreground=Brush("#8998B2"),FontSize=11,Margin=new Thickness(0,8,0,0)});
+    }
+
+    private bool IsPending(string key)
+    {
+        if (!PendingSettings.Contains(key))
+            return false;
+        if (!webView2Capabilities)
+            return true;
+        return key is not ("layout.free" or "sensors.thresholds" or "cards.threshold" or
+            "display.target" or "display.profiles" or "diagnostics.approval");
     }
 
     private FrameworkElement ControlFor(Item item)
