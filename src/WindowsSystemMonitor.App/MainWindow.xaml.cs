@@ -667,6 +667,7 @@ public partial class MainWindow : Window
             {
                 "MetricCategory" or "MetricUnit" => new SolidColorBrush(secondary),
                 "MetricState" => new SolidColorBrush(state),
+                "BrandIcon" => new SolidColorBrush(Color.FromRgb(105, 174, 218)),
                 "Footer" => new SolidColorBrush(muted),
                 _ => new SolidColorBrush(primary)
             };
