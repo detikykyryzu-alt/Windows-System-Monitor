@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using WindowsSystemMonitor.Core.Telemetry;
+using Forms = System.Windows.Forms;
 
 namespace WindowsSystemMonitor.App;
 
@@ -28,7 +29,7 @@ public sealed class SettingsWindow : Window
         "layout.mode", "layout.free",
         "sensors.thresholds",
         "cards.threshold",
-        "display.target", "display.profiles", "display.dpi", "display.portrait",
+        "display.dpi", "display.portrait",
         "performance.perSensor", "performance.hidden",
         "diagnostics.approval"
     };
@@ -257,7 +258,7 @@ public sealed class SettingsWindow : Window
             Check("behavior.wake","Восстановление после сна","true","Повторный запуск опроса.")]),
         new("Мониторы и экраны","Выбор дисплея, DPI и рабочая область.",[
             Check("display.detect","Автообнаружение мониторов","true","Реакция на изменение конфигурации."),
-            Choice("display.target","Целевой экран","Основной","Выбор монитора.","Основной","Текущий","Выбрать вручную"),
+            Choice("display.target","Целевой экран","Основной","Выбор монитора по имени устройства.", new[] { "Основной", "Текущий" }.Concat(Forms.Screen.AllScreens.Select(screen => screen.DeviceName)).ToArray()),
             Check("display.profiles","Отдельное положение на каждом экране","true","Геометрия для каждого дисплея."),
             Check("display.dpi","Учитывать DPI и масштаб Windows","true","Масштабирование элементов."),
             Check("display.workarea","Учитывать рабочую область и панель задач","true","Не перекрывать панель задач."),
