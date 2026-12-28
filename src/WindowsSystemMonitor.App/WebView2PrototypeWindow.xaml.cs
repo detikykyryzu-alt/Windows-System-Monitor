@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using WindowsSystemMonitor.Core.Telemetry;
 
@@ -21,12 +22,23 @@ public partial class WebView2PrototypeWindow : Window
         new Dictionary<string, MetricSample>(StringComparer.Ordinal);
     private bool pageReady;
     private bool hardwareEnabled = true;
+    private readonly DispatcherTimer boundsSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private static string BoundsPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "WindowsSystemMonitor", "webview2-prototype.json");
 
     public WebView2PrototypeWindow()
     {
         InitializeComponent();
         Loaded += Window_Loaded;
         Closed += Window_Closed;
+        boundsSaveTimer.Tick += (_, _) =>
+        {
+            boundsSaveTimer.Stop();
+            SaveWindowBounds();
+        };
+        SizeChanged += (_, _) => ScheduleBoundsSave();
+        LocationChanged += (_, _) => ScheduleBoundsSave();
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -60,6 +72,7 @@ public partial class WebView2PrototypeWindow : Window
 
             var settings = LoadSettingsHub();
             ApplyInitialPlacement(settings);
+            RestoreWindowBounds();
             hardwareEnabled = !settings.TryGetValue("sensors.source", out var source) ||
                               !string.Equals(source, "Windows API", StringComparison.OrdinalIgnoreCase);
 
@@ -99,6 +112,74 @@ public partial class WebView2PrototypeWindow : Window
             _ => workArea.Right - Width - offset
         };
         Top = workArea.Top + Math.Max(8, (workArea.Height - Height) / 2);
+    }
+
+    private void ScheduleBoundsSave()
+    {
+        if (!IsLoaded)
+            return;
+        boundsSaveTimer.Stop();
+        boundsSaveTimer.Start();
+    }
+
+    private void RestoreWindowBounds()
+    {
+        try
+        {
+            if (!File.Exists(BoundsPath))
+                return;
+            using var document = JsonDocument.Parse(File.ReadAllText(BoundsPath));
+            var root = document.RootElement;
+            var width = ReadBound(root, "Width", Width);
+            var height = ReadBound(root, "Height", Height);
+            var left = ReadBound(root, "Left", double.NaN);
+            var top = ReadBound(root, "Top", double.NaN);
+            Width = Math.Clamp(width, MinWidth, 900);
+            Height = Math.Clamp(height, MinHeight, 1600);
+            if (double.IsFinite(left) && double.IsFinite(top) &&
+                left >= SystemParameters.VirtualScreenLeft - Width + 80 &&
+                left <= SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 80 &&
+                top >= SystemParameters.VirtualScreenTop - Height + 80 &&
+                top <= SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 80)
+            {
+                Left = left;
+                Top = top;
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // A damaged prototype-only geometry file must not prevent startup.
+        }
+    }
+
+    private static double ReadBound(JsonElement root, string name, double fallback)
+    {
+        return root.TryGetProperty(name, out var value) && value.TryGetDouble(out var result) &&
+               double.IsFinite(result)
+            ? result
+            : fallback;
+    }
+
+    private void SaveWindowBounds()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(BoundsPath)!;
+            Directory.CreateDirectory(directory);
+            var temporaryPath = BoundsPath + ".tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(new
+            {
+                Width,
+                Height,
+                Left,
+                Top
+            }, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporaryPath, BoundsPath, true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The prototype remains usable if optional geometry persistence fails.
+        }
     }
 
     private static int ReadPollingInterval(IReadOnlyDictionary<string, string> settings)
@@ -348,6 +429,8 @@ public partial class WebView2PrototypeWindow : Window
 
     private void Window_Closed(object? sender, EventArgs e)
     {
+        boundsSaveTimer.Stop();
+        SaveWindowBounds();
         if (telemetry is not null)
         {
             telemetry.SamplesUpdated -= Telemetry_SamplesUpdated;
