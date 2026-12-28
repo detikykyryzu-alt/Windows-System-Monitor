@@ -88,6 +88,7 @@ public partial class MainWindow : Window
             ApplyResponsiveLayout();
             _isReady = true;
             _telemetry = new SystemTelemetryService();
+            _telemetry.SetHardwareEnabled(LoadStringSetting("sensors.source", "LibreHardwareMonitor") != "Windows API");
             _telemetry.SamplesUpdated += ApplyTelemetrySamples;
             _telemetry.ErrorOccurred += OnTelemetryError;
             WriteDiagnosticLog("INFO", "Приложение запущено.");
@@ -923,6 +924,10 @@ public partial class MainWindow : Window
         else if (key == "sensors.units")
         {
             ApplyTemperatureUnits();
+        }
+        else if (key == "sensors.source")
+        {
+            _telemetry?.SetHardwareEnabled(value != "Windows API");
         }
         else if (key == "diagnostics.report")
         {
