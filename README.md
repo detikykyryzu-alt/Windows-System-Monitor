@@ -47,4 +47,4 @@
 
 ## Сборка
 
-Репозиторий содержит solution и GitHub Actions workflow для Release-сборки на Windows. GitHub Actions выполняет Release-сборку, запускает тесты и формирует self-contained ZIP/EXE. Workflow формирует русскоязычный Inno Setup установщик для текущего пользователя, ярлыки и сохранение настроек при удалении. Сборка и smoke-тест установщика подтверждены GitHub Actions run #222. Build job работает с contents:read; отдельный release job получает contents:write только при публикации тега. Подпись кода/установщика и стабильный релиз пока не готовы.
+Репозиторий содержит solution и GitHub Actions workflow для Release-сборки на Windows. GitHub Actions выполняет Release-сборку, запускает тесты и формирует self-contained ZIP/EXE. Workflow формирует русскоязычный Inno Setup установщик для текущего пользователя, ярлыки и сохранение настроек при удалении. Сборка и smoke-тест установщика подтверждены GitHub Actions run #227. Build job работает с contents:read; отдельный release job получает contents:write только при публикации тега. Подпись кода/установщика и стабильный релиз пока не готовы.
