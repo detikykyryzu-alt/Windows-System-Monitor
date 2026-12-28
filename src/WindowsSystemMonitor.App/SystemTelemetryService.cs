@@ -20,6 +20,15 @@ public sealed class SystemTelemetryService : IDisposable
 
     public IReadOnlyList<HardwareSensorDescriptor> SensorCatalog => hardware.SensorCatalog;
 
+    public Task<IReadOnlyList<HardwareSensorDescriptor>> RefreshSensorCatalogAsync()
+    {
+        return Task.Run<IReadOnlyList<HardwareSensorDescriptor>>(() =>
+        {
+            _ = hardware.ReadSamples();
+            return hardware.SensorCatalog;
+        });
+    }
+
     public event Action<IReadOnlyDictionary<string, MetricSample>>? SamplesUpdated;
 
     public SystemTelemetryService()
