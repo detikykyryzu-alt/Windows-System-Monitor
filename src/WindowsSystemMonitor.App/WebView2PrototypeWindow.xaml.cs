@@ -1674,11 +1674,14 @@ public partial class WebView2PrototypeWindow : Window
 
     private void ApplyPlacementSettings()
     {
-        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
-        var screen = hwnd == IntPtr.Zero ? ResolveTargetScreen() : Forms.Screen.FromHandle(hwnd);
+        // Placement controls always apply to the explicitly selected display.
+        // Using Screen.FromHandle here silently ignored display.target whenever
+        // the widget was still sitting on a different monitor.
+        var screen = ResolveTargetScreen();
         if (screen is null)
             return;
 
+        SaveCurrentDisplayProfileIfEnabled();
         ApplyDefaultPlacement(screen);
         ScheduleBoundsSave();
     }
