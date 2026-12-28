@@ -161,7 +161,7 @@ public sealed class SettingsWindow : Window
         }
 
         changed?.Invoke(item.Key, "execute");
-        if (item.Key == "profiles.resetNow")
+        if (item.Key == "settings.resetNow")
         {
             // Refresh either the reset defaults or the unchanged values after cancellation.
             var resetValues = Load();
@@ -197,7 +197,7 @@ public sealed class SettingsWindow : Window
             var refreshed = Load();
             values.Clear();
             foreach (var pair in refreshed) values[pair.Key] = pair.Value;
-            if (item.Key is "profiles.active" or "sensors.search" ||
+            if (item.Key is "sensors.search" ||
                 item.Key.StartsWith("sensors.visible.", StringComparison.Ordinal))
                 Show(currentSection);
         }
@@ -220,8 +220,11 @@ public sealed class SettingsWindow : Window
             Check("general.tray","Значок в системной области","true","Значок рядом с часами."),
             Choice("general.language","Язык интерфейса","Русский","Язык меню и уведомлений.","Русский"),
             Choice("general.updates","Проверка обновлений","Вручную","Пока доступна ручная проверка; автоматическая проверка появится после настройки безопасного update feed.","Вручную"),
-            Check("general.restore","Восстанавливать положение и профиль","true","Последняя геометрия и активный профиль."),
+            Check("general.restore","Восстанавливать положение виджета","true","Последние положение и размеры ленты."),
             Check("general.resetConfirm","Подтверждать полный сброс","true","Защита от случайного сброса."),
+            new Item("settings.export","Экспортировать настройки","action","","Сохранить текущую конфигурацию в JSON-файл."),
+            new Item("settings.import","Импортировать настройки","action","","Загрузить конфигурацию из JSON-файла."),
+            new Item("settings.resetNow","Сбросить настройки","action","","Вернуть настройки виджета по умолчанию."),
             new Item("updates.checkNow","Проверить обновления сейчас","action","","Проверить GitHub Releases и показать установленную и последнюю версии.")]),
         new("Внешний вид","Темы, прозрачность, цвета и плотность.",[
             Choice("appearance.theme","Тема","Тёмная","Светлая, тёмная или системная.","Тёмная","Светлая","Системная"),
@@ -261,7 +264,7 @@ public sealed class SettingsWindow : Window
             Choice("cards.period","Период графика","60 секунд","Окно истории.","30 секунд","60 секунд","5 минут","15 минут"),
             Choice("cards.density","Плотность","Обычная","Компактный или подробный вид.","Компактная","Обычная","Подробная"),
             Check("cards.threshold","Индивидуальные пороги","true","Пороги для каждой карточки.")]),
-        new("Поведение","Окна, игры, полноэкранный режим и горячие клавиши.",[
+        new("Поведение","Окна, полноэкранный режим и горячие клавиши.",[
             Check("behavior.topmost","Поверх остальных окон","false","Always on top."),
             Check("behavior.fullscreen","Скрывать в полноэкранном режиме","true","Не перекрывать приложения."),
             Check("behavior.games","Снижать частоту в играх","true","Уменьшать нагрузку."),
@@ -285,13 +288,6 @@ public sealed class SettingsWindow : Window
             Check("performance.hidden","Останавливать опрос скрытых карточек","true","Не опрашивать скрытые метрики."),
             Check("performance.fullscreen","Пауза в полноэкранных приложениях","false","Снижать нагрузку."),
             Choice("performance.budget","Режим нагрузки","Сбалансированный","Пресеты частоты опроса и записи графиков.","Экономичный","Сбалансированный","Высокая частота","Пользовательский")]),
-        new("Профили","Рабочие, игровые и пользовательские наборы.",[
-            Choice("profiles.active","Активный профиль","Рабочий стол","Выбранный профиль.","Рабочий стол","Игровой","Компактный","Расширенный мониторинг"),
-            Check("profiles.auto","Автопереключение профиля","false","Игровой профиль в полноэкранных приложениях, возврат к вашему профилю после выхода."),
-            new Item("profiles.export","Экспортировать настройки","action","","Сохранить параметры в JSON-файл."),
-            new Item("profiles.import","Импортировать настройки","action","","Загрузить параметры из JSON-файла."),
-            new Item("profiles.resetNow","Сбросить настройки профиля","action","","Вернуть настройки виджета по умолчанию."),
-            Check("profiles.reset","Подтверждать сброс профиля","true","Подтверждение операции.")]),
         new("Диагностика","Источники, оборудование, ошибки и журнал.",[
             Check("diagnostics.providers","Статус источников данных","true","Состояние провайдеров."),
             Check("diagnostics.hardware","Обнаруженное оборудование","true","CPU/GPU/накопители."),
