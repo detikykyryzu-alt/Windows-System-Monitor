@@ -99,10 +99,13 @@
                                                    Foreground="#C6A96A" FontSize="9"
                                                    TextWrapping="Wrap" Margin="0,6,0,0"/>
                                     </StackPanel>
-                                    <TextBlock Grid.Column="1" Text="{Binding Unit}"
-                                               Foreground="#B7C5D9"
-                                               VerticalAlignment="Center"
-                                               FontSize="11" Margin="10,0,0,0"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
+                                        <TextBlock Text="{Binding Value}" Foreground="#E5ECF8"
+                                                   FontSize="16" FontWeight="SemiBold"
+                                                   HorizontalAlignment="Right"/>
+                                        <TextBlock Text="{Binding Unit}" Foreground="#B7C5D9"
+                                                   FontSize="10" HorizontalAlignment="Right"/>
+                                    </StackPanel>
                                 </Grid>
                             </Border>
                         </DataTemplate>
