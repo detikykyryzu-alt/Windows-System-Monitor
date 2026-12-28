@@ -206,6 +206,29 @@ public partial class MainWindow : Window
         settingsWindow.ShowDialog();
     }
 
+    private async Task OpenSensorCatalogAsync()
+    {
+        try
+        {
+            var catalog = _telemetry is null
+                ? Array.Empty<HardwareSensorDescriptor>()
+                : await _telemetry.RefreshSensorCatalogAsync();
+            if (!IsLoaded)
+                return;
+
+            var catalogWindow = new SensorCatalogWindow(catalog, ApplySettingsHubValue)
+            {
+                Owner = this
+            };
+            catalogWindow.ShowDialog();
+        }
+        catch (Exception error)
+        {
+            MessageBox.Show(this, $"Не удалось обновить каталог датчиков: {error.Message}",
+                "Каталог датчиков", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void ApplySettingsHubValue(string key, string value)
     {
         if (key == "appearance.panelOpacity" && double.TryParse(value, out var opacity))
@@ -227,11 +250,7 @@ public partial class MainWindow : Window
         }
         else if (key == "sensors.openCatalog")
         {
-            var catalogWindow = new SensorCatalogWindow(_telemetry?.SensorCatalog ?? [], ApplySettingsHubValue)
-            {
-                Owner = this
-            };
-            catalogWindow.ShowDialog();
+            _ = OpenSensorCatalogAsync();
         }
         else if (key == "profiles.active")
         {
