@@ -157,6 +157,10 @@ public partial class MainWindow : Window
         {
             ApplySensorVisibility(key["sensors.visible.".Length..], visible);
         }
+        else if (key == "profiles.active")
+        {
+            ApplyBuiltInProfile(value);
+        }
     }
 
     private void ApplySensorVisibility(string sensorId, bool visible)
@@ -181,6 +185,43 @@ public partial class MainWindow : Window
         if (visible)
             _settings.HiddenMetricIds.RemoveAll(id => id == sensorId);
         SaveSettingsIfReady();
+    }
+
+    private void ApplyBuiltInProfile(string profile)
+    {
+        var all = DefaultSensorCatalog.Create().Select(sensor => sensor.Id).ToHashSet(StringComparer.Ordinal);
+        var visible = profile switch
+        {
+            "Игровой" => new[] { "cpu.temperature", "cpu.load", "gpu.temperature", "gpu.load", "gpu.memory", "memory.usage", "cooling.fan-speed" }.ToHashSet(StringComparer.Ordinal),
+            "Компактный" => new[] { "cpu.load", "gpu.load", "memory.usage", "network.throughput" }.ToHashSet(StringComparer.Ordinal),
+            _ => all
+        };
+
+        _settings.HiddenMetricIds = all.Except(visible).ToList();
+        foreach (var sensorId in all)
+            ApplySensorVisibility(sensorId, visible.Contains(sensorId));
+        PersistSensorVisibilitySettings();
+        SaveSettingsIfReady();
+    }
+
+    private static void PersistSensorVisibilitySettings()
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "WindowsSystemMonitor", "settings-hub.json");
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var values = File.Exists(path)
+                ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? new()
+                : new Dictionary<string, string>();
+            foreach (var sensor in DefaultSensorCatalog.Create())
+                values[$"sensors.visible.{sensor.Id}"] = "true";
+            File.WriteAllText(path, JsonSerializer.Serialize(values, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // Profile remains active in memory; settings persistence is best effort.
+        }
     }
 
     private static List<string> LoadHiddenMetricIds()
