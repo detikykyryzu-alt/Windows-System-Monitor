@@ -110,7 +110,7 @@
     root.style.setProperty("--accent", palette[0]);
     root.style.setProperty("--accent-violet", palette[1]);
     root.style.setProperty("--card-radius", displaySettings.radius + "px");
-    root.style.setProperty("--panel-radius", (displaySettings.radius + 7) + "px");
+    root.style.setProperty("--panel-radius", (displaySettings.radius + 2) + "px");
     root.style.setProperty("--border-alpha", (displaySettings.border / 100).toFixed(2));
     root.style.setProperty("--font-scale", displaySettings.font === "Маленький" ? ".9" : displaySettings.font === "Большой" ? "1.12" : "1");
     root.style.setProperty("--icon-scale", displaySettings.icons === "Маленький" ? ".82" : displaySettings.icons === "Большой" ? "1.2" : "1");
