@@ -143,8 +143,21 @@ public sealed class SettingsWindow : Window
 
     private void Set(Item item,string value)
     {
-        values[item.Key]=value;
-        try { Directory.CreateDirectory(Path.GetDirectoryName(PathName)!); File.WriteAllText(PathName,JsonSerializer.Serialize(values,new JsonSerializerOptions{WriteIndented=true})); status.Text="Сохранено"; changed?.Invoke(item.Key,value);
+        try
+        {
+            // The sensor catalog can update the same file while this window remains open.
+            // Merge the latest on-disk state before writing so stale in-memory values
+            // cannot erase sensor visibility selections.
+            var latest = Load();
+            foreach (var pair in latest)
+                values[pair.Key] = pair.Value;
+            values[item.Key] = value;
+            Directory.CreateDirectory(Path.GetDirectoryName(PathName)!);
+            var temporaryPath = PathName + ".tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(values, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporaryPath, PathName, true);
+            status.Text = "Сохранено";
+            changed?.Invoke(item.Key, value);
             var refreshed = Load();
             values.Clear();
             foreach (var pair in refreshed) values[pair.Key] = pair.Value;
