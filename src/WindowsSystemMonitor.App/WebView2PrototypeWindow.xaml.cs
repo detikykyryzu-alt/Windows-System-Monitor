@@ -22,6 +22,7 @@ public partial class WebView2PrototypeWindow : Window
         new Dictionary<string, MetricSample>(StringComparer.Ordinal);
     private bool pageReady;
     private bool hardwareEnabled = true;
+    private bool dragLocked;
     private readonly DispatcherTimer boundsSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private static string BoundsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -97,6 +98,11 @@ public partial class WebView2PrototypeWindow : Window
     {
         Topmost = settings.TryGetValue("behavior.topmost", out var topmostValue) &&
                   bool.TryParse(topmostValue, out var topmost) && topmost;
+        dragLocked = settings.TryGetValue("layout.lock", out var lockValue) &&
+                     bool.TryParse(lockValue, out var isLocked) && isLocked;
+        var resizeEnabled = !settings.TryGetValue("layout.resize", out var resizeValue) ||
+                            !bool.TryParse(resizeValue, out var canResize) || canResize;
+        ResizeMode = resizeEnabled ? ResizeMode.CanResize : ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.Manual;
         var workArea = SystemParameters.WorkArea;
         Width = Math.Min(Width, Math.Max(MinWidth, workArea.Width - 16));
@@ -482,7 +488,7 @@ public partial class WebView2PrototypeWindow : Window
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.LeftButton == MouseButtonState.Pressed)
+        if (!dragLocked && e.LeftButton == MouseButtonState.Pressed)
             DragMove();
     }
 
