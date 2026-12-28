@@ -653,6 +653,9 @@ public partial class WebView2PrototypeWindow : Window
         WriteDiagnosticLog("ERROR", message);
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            // Clear stale readings: old values must not look current after a failed poll.
+            latestSamples = new Dictionary<string, MetricSample>(StringComparer.Ordinal);
+            PublishSamples();
             if (pageReady && Browser.CoreWebView2 is not null)
             {
                 Browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
