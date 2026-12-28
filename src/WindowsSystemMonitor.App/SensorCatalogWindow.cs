@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,6 +19,8 @@ public sealed class SensorCatalogWindow : Window
     private readonly StackPanel rows = new() { Margin = new Thickness(14) };
     private readonly TextBlock count = new() { Margin = new Thickness(14, 8, 14, 4), Foreground = Brushes.LightGray };
     private readonly IReadOnlyList<HardwareSensorDescriptor> sensors;
+    private string selectedCategory = "Все категории";
+    private string searchQuery = "";
 
     public SensorCatalogWindow(
         IReadOnlyList<HardwareSensorDescriptor> discoveredSensors,
@@ -51,9 +54,43 @@ public sealed class SensorCatalogWindow : Window
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 5, 0, 10)
         });
-        var search = new TextBox { Height = 34, Padding = new Thickness(8), ToolTip = "Поиск по датчику, устройству или категории" };
-        search.TextChanged += (_, _) => Filter(search.Text);
-        header.Children.Add(search);
+        var filters = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+        var search = new TextBox { Height = 34, Width = 360, Padding = new Thickness(8),
+            ToolTip = "Поиск по датчику, устройству или категории" };
+        if (!settings.TryGetValue("sensors.search", out var searchEnabledValue) ||
+            !bool.TryParse(searchEnabledValue, out var searchEnabled) || searchEnabled)
+        {
+            search.TextChanged += (_, _) =>
+            {
+                searchQuery = search.Text;
+                Filter();
+            };
+            filters.Children.Add(search);
+        }
+
+        if (!settings.TryGetValue("sensors.categories", out var categoriesEnabledValue) ||
+            !bool.TryParse(categoriesEnabledValue, out var categoriesEnabled) || categoriesEnabled)
+        {
+            var categoryPicker = new ComboBox
+            {
+                Height = 34,
+                MinWidth = 190,
+                Margin = new Thickness(8, 0, 0, 0),
+                Padding = new Thickness(6),
+                ItemsSource = new[] { "Все категории" }.Concat(sensors.Select(sensor => sensor.Category)
+                    .Distinct(StringComparer.CurrentCulture).OrderBy(category => category, StringComparer.CurrentCulture)),
+                SelectedIndex = 0
+            };
+            categoryPicker.SelectionChanged += (_, _) =>
+            {
+                selectedCategory = categoryPicker.SelectedItem as string ?? "Все категории";
+                Filter();
+            };
+            filters.Children.Add(categoryPicker);
+        }
+
+        if (filters.Children.Count > 0)
+            header.Children.Add(filters);
         DockPanel.SetDock(header, Dock.Top);
         root.Children.Add(header);
 
@@ -85,7 +122,8 @@ public sealed class SensorCatalogWindow : Window
                 FontSize = 15,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = new SolidColorBrush(Color.FromRgb(153, 177, 225)),
-                Margin = new Thickness(2, 12, 2, 7)
+                Margin = new Thickness(2, 12, 2, 7),
+                Tag = category.Key
             });
 
             foreach (var sensor in category.OrderBy(item => item.HardwareName).ThenBy(item => item.DisplayName))
@@ -116,7 +154,7 @@ public sealed class SensorCatalogWindow : Window
                     Padding = new Thickness(10),
                     Margin = new Thickness(0, 0, 0, 5),
                     Child = check,
-                    Tag = $"{sensor.DisplayName} {sensor.HardwareName} {sensor.Category} {sensor.SensorType}"
+                    Tag = sensor
                 });
             }
         }
@@ -125,6 +163,7 @@ public sealed class SensorCatalogWindow : Window
             settings.TryGetValue($"sensors.visible.{sensor.Id}", out var value) &&
             bool.TryParse(value, out var enabled) && enabled);
         count.Text = $"Обнаружено: {sensors.Count} • Добавлено в ленту: {enabledCount}";
+        Filter();
     }
 
     private void SetVisibility(string id, bool visible)
@@ -155,21 +194,31 @@ public sealed class SensorCatalogWindow : Window
         }
     }
 
-    private void Filter(string query)
+    private void Filter()
     {
-        var term = query.Trim();
+        var term = searchQuery.Trim();
         foreach (var card in rows.Children.OfType<Border>())
-            card.Visibility = string.IsNullOrWhiteSpace(term) ||
-                (card.Tag as string)?.Contains(term, StringComparison.CurrentCultureIgnoreCase) == true
-                    ? Visibility.Visible : Visibility.Collapsed;
+        {
+            var sensor = card.Tag as HardwareSensorDescriptor;
+            if (sensor is null)
+                continue;
+
+            var matchesCategory = selectedCategory == "Все категории" ||
+                string.Equals(sensor.Category, selectedCategory, StringComparison.CurrentCulture);
+            var searchable = $"{sensor.DisplayName} {sensor.HardwareName} {sensor.Category} {sensor.SensorType}";
+            var matchesSearch = string.IsNullOrWhiteSpace(term) ||
+                searchable.Contains(term, StringComparison.CurrentCultureIgnoreCase);
+            card.Visibility = matchesCategory && matchesSearch ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         foreach (var heading in rows.Children.OfType<TextBlock>())
         {
-            var category = heading.Text.Split(" (", 2)[0];
-            var hasVisibleSensor = rows.Children.OfType<Border>().Any(card =>
-                card.Visibility == Visibility.Visible &&
-                (card.Tag as string)?.Contains(category, StringComparison.CurrentCultureIgnoreCase) == true);
-            heading.Visibility = string.IsNullOrWhiteSpace(term) ||
-                heading.Text.Contains(term, StringComparison.CurrentCultureIgnoreCase) || hasVisibleSensor
+            if (heading.Tag is not string category)
+                continue;
+            heading.Visibility = rows.Children.OfType<Border>().Any(card =>
+                card.Tag is HardwareSensorDescriptor sensor &&
+                string.Equals(sensor.Category, category, StringComparison.CurrentCulture) &&
+                card.Visibility == Visibility.Visible)
                     ? Visibility.Visible : Visibility.Collapsed;
         }
     }
