@@ -29,9 +29,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         _settings = LoadSettings();
 
+        _settings.HiddenMetricIds = LoadHiddenMetricIds();
         foreach (var sensor in DefaultSensorCatalog.Create())
         {
+            if (_settings.HiddenMetricIds.Contains(sensor.Id, StringComparer.Ordinal))
+                continue;
             Metrics.Add(new MetricRow(
+                sensor.Id,
                 sensor.DisplayName,
                 GetCategoryName(sensor.Category),
                 sensor.Unit));
@@ -102,7 +106,8 @@ public partial class MainWindow : Window
             var currentIndex = -1;
             for (var i = 0; i < Metrics.Count; i++)
             {
-                if (string.Equals(Metrics[i].Name, name, StringComparison.Ordinal))
+                if (string.Equals(Metrics[i].Id, name, StringComparison.Ordinal) ||
+                    string.Equals(Metrics[i].Name, name, StringComparison.Ordinal))
                 {
                     currentIndex = i;
                     break;
@@ -146,6 +151,54 @@ public partial class MainWindow : Window
             Topmost = topmost;
             _settings.Topmost = topmost;
             SaveSettings();
+        }
+        else if (key.StartsWith("sensors.visible.", StringComparison.Ordinal) &&
+                 bool.TryParse(value, out var visible))
+        {
+            ApplySensorVisibility(key["sensors.visible.".Length..], visible);
+        }
+    }
+
+    private void ApplySensorVisibility(string sensorId, bool visible)
+    {
+        var descriptor = DefaultSensorCatalog.Create().FirstOrDefault(sensor => sensor.Id == sensorId);
+        if (descriptor is null)
+            return;
+
+        var existing = Metrics.FirstOrDefault(metric => metric.Id == sensorId);
+        if (visible && existing is null)
+        {
+            Metrics.Add(new MetricRow(descriptor.Id, descriptor.DisplayName,
+                GetCategoryName(descriptor.Category), descriptor.Unit));
+            RestoreMetricOrder();
+        }
+        else if (!visible && existing is not null)
+        {
+            Metrics.Remove(existing);
+            _settings.HiddenMetricIds.Add(sensorId);
+        }
+
+        if (visible)
+            _settings.HiddenMetricIds.RemoveAll(id => id == sensorId);
+        SaveSettingsIfReady();
+    }
+
+    private static List<string> LoadHiddenMetricIds()
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "WindowsSystemMonitor", "settings-hub.json");
+        try
+        {
+            if (!File.Exists(path))
+                return [];
+            var values = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path));
+            return values?.Where(pair => pair.Key.StartsWith("sensors.visible.", StringComparison.Ordinal) &&
+                    bool.TryParse(pair.Value, out var visible) && !visible)
+                .Select(pair => pair.Key["sensors.visible.".Length..]).ToList() ?? [];
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return [];
         }
     }
 
@@ -214,7 +267,7 @@ public partial class MainWindow : Window
         _settings.Height = Height;
         _settings.Left = Left;
         _settings.Top = Top;
-        _settings.MetricOrder = Metrics.Select(metric => metric.Name).ToList();
+        _settings.MetricOrder = Metrics.Select(metric => metric.Id).ToList();
         SaveSettings();
     }
 
@@ -285,6 +338,7 @@ public partial class MainWindow : Window
         public double Top { get; set; }
         public double Transparency { get; set; } = 0.92;
         public bool Topmost { get; set; }
+        public List<string> HiddenMetricIds { get; set; } = [];
         public List<string> MetricOrder { get; set; } = [];
     }
 }
