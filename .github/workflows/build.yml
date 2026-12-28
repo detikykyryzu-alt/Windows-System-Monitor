@@ -45,6 +45,24 @@ jobs:
           $hash = (Get-FileHash "WindowsSystemMonitor-win-x64.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  WindowsSystemMonitor-win-x64.zip" | Out-File -Encoding ascii "WindowsSystemMonitor-win-x64.zip.sha256"
           Copy-Item "publish/win-x64/WindowsSystemMonitor.exe" "WindowsSystemMonitor-win-x64.exe"
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not found." }
+      - name: Build Russian Windows installer
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") { $version = $env:GITHUB_REF_NAME.TrimStart("v") } else { $version = "0.1.0-ci.$env:GITHUB_RUN_NUMBER" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" "installer\WindowsSystemMonitor.iss"
+          if (!(Test-Path "dist\WindowsSystemMonitor-Setup-win-x64.exe")) { throw "Installer EXE was not created." }
+          Copy-Item "dist\WindowsSystemMonitor-Setup-win-x64.exe" "WindowsSystemMonitor-Setup-win-x64.exe"
+          $hash = (Get-FileHash "WindowsSystemMonitor-Setup-win-x64.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  WindowsSystemMonitor-Setup-win-x64.exe" | Out-File -Encoding ascii "WindowsSystemMonitor-Setup-win-x64.exe.sha256"
       - name: Upload CI artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -53,6 +71,8 @@ jobs:
             WindowsSystemMonitor-win-x64.zip
             WindowsSystemMonitor-win-x64.zip.sha256
             WindowsSystemMonitor-win-x64.exe
+            WindowsSystemMonitor-Setup-win-x64.exe
+            WindowsSystemMonitor-Setup-win-x64.exe.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -76,3 +96,5 @@ jobs:
             release-artifacts/WindowsSystemMonitor-win-x64.zip
             release-artifacts/WindowsSystemMonitor-win-x64.zip.sha256
             release-artifacts/WindowsSystemMonitor-win-x64.exe
+            release-artifacts/WindowsSystemMonitor-Setup-win-x64.exe
+            release-artifacts/WindowsSystemMonitor-Setup-win-x64.exe.sha256
