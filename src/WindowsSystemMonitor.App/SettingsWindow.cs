@@ -49,13 +49,27 @@ public sealed class SettingsWindow : Window
         page.Children.Clear(); var s=sections[index];
         page.Children.Add(new TextBlock{Text=s.Name,FontSize=25,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,6)});
         page.Children.Add(new TextBlock{Text=s.Description,Foreground=Brush("#A5ABC0"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,18)});
+        if (index == 3)
+        {
+            var search = new TextBox { Height = 34, Padding = new Thickness(9), Margin = new Thickness(0,0,0,14),
+                ToolTip = "Поиск датчика по названию или категории" };
+            search.TextChanged += (_, _) =>
+            {
+                var query = search.Text.Trim();
+                foreach (var card in page.Children.OfType<Border>())
+                    card.Visibility = string.IsNullOrWhiteSpace(query) ||
+                        (card.Tag as string)?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true
+                            ? Visibility.Visible : Visibility.Collapsed;
+            };
+            page.Children.Add(search);
+        }
         foreach(var item in s.Items)
         {
             var row=new DockPanel();
             var text=new StackPanel(); text.Children.Add(new TextBlock{Text=item.Name,FontWeight=FontWeights.SemiBold});
             text.Children.Add(new TextBlock{Text=item.Note,Foreground=Brush("#98A4B9"),FontSize=11,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,10,0)});
             row.Children.Add(text); var control=ControlFor(item); DockPanel.SetDock(control,Dock.Right); row.Children.Add(control);
-            page.Children.Add(new Border{Background=Brush("#191F2D"),BorderBrush=Brush("#303B50"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(14),Margin=new Thickness(0,0,0,9),Child=row});
+            page.Children.Add(new Border{Tag=$"{item.Name} {item.Note} {item.Key}",Background=Brush("#191F2D"),BorderBrush=Brush("#303B50"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(14),Margin=new Thickness(0,0,0,9),Child=row});
         }
         page.Children.Add(new TextBlock{Text="Изменения сохраняются автоматически. Функции, ожидающие подключения системного модуля, пока сохраняются как предпочтения.",Foreground=Brush("#8998B2"),FontSize=11,Margin=new Thickness(0,8,0,0)});
     }
