@@ -299,6 +299,98 @@ public partial class MainWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();
 
+
+    private void ExportDiagnosticsReport()
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Сохранить диагностический отчёт",
+            Filter = "JSON отчёт (*.json)|*.json",
+            FileName = $"WindowsSystemMonitor-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.json",
+            AddExtension = true,
+            DefaultExt = ".json"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var sensors = _telemetry?.SensorCatalog.Select(sensor => new
+            {
+                sensor.Id,
+                sensor.DisplayName,
+                sensor.HardwareName,
+                sensor.Category,
+                sensor.Unit,
+                sensor.SensorType
+            }).ToArray() ?? [];
+
+            var report = new
+            {
+                GeneratedAt = DateTimeOffset.Now,
+                Application = new
+                {
+                    Name = "Windows System Monitor",
+                    Version = typeof(MainWindow).Assembly.GetName().Version?.ToString() ?? "unknown"
+                },
+                OperatingSystem = Environment.OSVersion.VersionString,
+                Runtime = Environment.Version.ToString(),
+                Architecture = new
+                {
+                    OS = RuntimeInformation.OSArchitecture.ToString(),
+                    Process = RuntimeInformation.ProcessArchitecture.ToString()
+                },
+                Widget = new
+                {
+                    Width,
+                    Height,
+                    Left,
+                    Top,
+                    Topmost,
+                    ResizeMode = ResizeMode.ToString(),
+                    WorkArea = MonitorWorkArea.GetFor(this)
+                },
+                Telemetry = new
+                {
+                    LastError = _telemetry?.LastError,
+                    DiscoveredSensorCount = sensors.Length,
+                    Sensors = sensors
+                },
+                Settings = LoadSettingsHubSnapshot()
+            };
+
+            File.WriteAllText(dialog.FileName,
+                JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+            MessageBox.Show(this, "Диагностический отчёт сохранён.",
+                "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or System.Security.SecurityException)
+        {
+            MessageBox.Show(this, "Не удалось сохранить отчёт: " + error.Message,
+                "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private static Dictionary<string, string> LoadSettingsHubSnapshot()
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "WindowsSystemMonitor", "settings-hub.json");
+        try
+        {
+            if (!File.Exists(path))
+                return new Dictionary<string, string>(StringComparer.Ordinal);
+            return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path))
+                ?? new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["report.readError"] = error.Message
+            };
+        }
+    }
+
     private void OpenSettingsWindow()
     {
         var settingsWindow = new SettingsWindow(_settings.Transparency, ApplySettingsHubValue)
@@ -604,6 +696,10 @@ public partial class MainWindow : Window
         else if (key == "sensors.openCatalog")
         {
             _ = OpenSensorCatalogAsync();
+        }
+        else if (key == "diagnostics.report")
+        {
+            ExportDiagnosticsReport();
         }
         else if (key == "profiles.active")
         {
