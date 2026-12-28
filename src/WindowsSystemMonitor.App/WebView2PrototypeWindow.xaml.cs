@@ -875,8 +875,11 @@ public partial class WebView2PrototypeWindow : Window
                                   parsedLow <= parsedHigh;
                     if (sensorExists && lowValid && highValid && ordered)
                     {
-                        SaveSettingsHubValue($"sensors.threshold.{thresholdSensorId}.low", NormalizeThreshold(lowText));
-                        SaveSettingsHubValue($"sensors.threshold.{thresholdSensorId}.high", NormalizeThreshold(highText));
+                        SaveSettingsHubValues(new Dictionary<string, string>(StringComparer.Ordinal)
+                        {
+                            [$"sensors.threshold.{thresholdSensorId}.low"] = NormalizeThreshold(lowText),
+                            [$"sensors.threshold.{thresholdSensorId}.high"] = NormalizeThreshold(highText)
+                        });
                         PublishSamples();
                     }
                     else
