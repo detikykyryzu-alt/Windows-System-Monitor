@@ -622,6 +622,10 @@ public partial class MainWindow : Window
         {
             ApplyHoverBehavior(WidgetSurface.IsMouseOver);
         }
+        else if (key is "behavior.fullscreen" or "behavior.games" or "behavior.pause" or "behavior.wake")
+        {
+            UpdateFullscreenBehavior();
+        }
         else if (key is "cards.icon" or "cards.title" or "cards.unit" or "cards.graph")
         {
             ApplyCardContentSettings();
