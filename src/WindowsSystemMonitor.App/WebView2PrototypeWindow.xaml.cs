@@ -720,6 +720,10 @@ public partial class WebView2PrototypeWindow : Window
                 cardsGraph = !settings.TryGetValue("cards.graph", out var cardsGraphValue) ||
                              !bool.TryParse(cardsGraphValue, out var isCardsGraphEnabled) || isCardsGraphEnabled,
                 cardsDensity = settings.GetValueOrDefault("cards.density", "Обычная"),
+                sensorSearch = !settings.TryGetValue("sensors.search", out var sensorSearchValue) ||
+                               !bool.TryParse(sensorSearchValue, out var isSensorSearchEnabled) || isSensorSearchEnabled,
+                sensorCategories = !settings.TryGetValue("sensors.categories", out var sensorCategoriesValue) ||
+                                   !bool.TryParse(sensorCategoriesValue, out var isSensorCategoriesEnabled) || isSensorCategoriesEnabled,
                 cardsPeriod = settings.GetValueOrDefault("cards.period", "60 секунд"),
                 graphInterval = settings.GetValueOrDefault("performance.graph", "1 секунда"),
                 temperatureUnits = settings.GetValueOrDefault("sensors.units", "Авто"),
