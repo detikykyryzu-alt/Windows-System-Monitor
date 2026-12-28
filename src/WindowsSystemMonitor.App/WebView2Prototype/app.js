@@ -582,9 +582,6 @@
     if (event.target.value)
       postToHost({ type: "appearanceSetting", key: "display.target", value: event.target.value });
   });
-  document.getElementById("displayProfiles").addEventListener("change", event => {
-    postToHost({ type: "appearanceSetting", key: "display.profiles", value: String(event.target.checked) });
-  });
   document.getElementById("displayDetect").addEventListener("change", event => {
     postToHost({ type: "appearanceSetting", key: "display.detect", value: String(event.target.checked) });
   });
