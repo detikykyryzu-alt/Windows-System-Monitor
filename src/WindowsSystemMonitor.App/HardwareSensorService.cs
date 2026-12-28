@@ -10,6 +10,7 @@ public sealed class HardwareSensorService : IDisposable
 {
     private readonly Computer computer;
     private bool opened;
+    private readonly object sync = new();
 
     public string Status { get; private set; } = "Аппаратные датчики не инициализированы";
 
@@ -41,6 +42,12 @@ public sealed class HardwareSensorService : IDisposable
     }
 
     public IReadOnlyDictionary<string, MetricSample> ReadSamples()
+    {
+        lock (sync)
+            return ReadSamplesCore();
+    }
+
+    private IReadOnlyDictionary<string, MetricSample> ReadSamplesCore()
     {
         if (!opened)
             return new Dictionary<string, MetricSample>();
@@ -139,12 +146,15 @@ public sealed class HardwareSensorService : IDisposable
 
     public void Dispose()
     {
-        if (!opened)
-            return;
+        lock (sync)
+        {
+            if (!opened)
+                return;
 
-        try { computer.Close(); }
-        catch { /* Shutdown must not prevent the application from closing. */ }
-        opened = false;
+            try { computer.Close(); }
+            catch { /* Shutdown must not prevent the application from closing. */ }
+            opened = false;
+        }
     }
 
     private sealed class UpdateVisitor : IVisitor
