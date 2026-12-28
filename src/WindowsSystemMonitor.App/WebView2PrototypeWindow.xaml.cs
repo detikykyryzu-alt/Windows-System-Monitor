@@ -749,6 +749,10 @@ public partial class WebView2PrototypeWindow : Window
                     Dispatcher.BeginInvoke(new Action(Close));
                     break;
 
+                case "openSettingsHub":
+                    Dispatcher.BeginInvoke(new Action(OpenSettingsHub));
+                    break;
+
                 case "sensorVisibility":
                     var sensorId = message.RootElement.GetProperty("id").GetString();
                     var visible = message.RootElement.GetProperty("visible").GetBoolean();
@@ -917,6 +921,108 @@ public partial class WebView2PrototypeWindow : Window
                 }));
             }
         }
+    }
+
+    private void OpenSettingsHub()
+    {
+        var settings = LoadSettingsHub();
+        var opacity = settings.TryGetValue("appearance.panelOpacity", out var opacityValue) &&
+                      double.TryParse(opacityValue, System.Globalization.NumberStyles.Float,
+                          System.Globalization.CultureInfo.InvariantCulture, out var parsedOpacity)
+            ? Math.Clamp(parsedOpacity / 100d, 0.55, 1d)
+            : 0.92;
+        var window = new SettingsWindow(opacity, ApplySettingsHubChange) { Owner = this };
+        window.ShowDialog();
+        PublishSamples();
+    }
+
+    private void ApplySettingsHubChange(string key, string value)
+    {
+        if (value == "execute")
+            return;
+
+        var settings = LoadSettingsHub();
+        switch (key)
+        {
+            case "layout.lock":
+            case "behavior.lockDrag":
+                dragLocked = (settings.TryGetValue("layout.lock", out var layoutLock) &&
+                              bool.TryParse(layoutLock, out var isLayoutLocked) && isLayoutLocked) ||
+                             (settings.TryGetValue("behavior.lockDrag", out var behaviorLock) &&
+                              bool.TryParse(behaviorLock, out var isBehaviorLocked) && isBehaviorLocked);
+                break;
+
+            case "layout.resize":
+                ResizeMode = bool.TryParse(value, out var resizeEnabled) && resizeEnabled
+                    ? System.Windows.ResizeMode.CanResize
+                    : System.Windows.ResizeMode.NoResize;
+                break;
+
+            case "behavior.topmost":
+                Topmost = bool.TryParse(value, out var topmost) && topmost;
+                break;
+
+            case "layout.side":
+            case "layout.offset":
+                ApplyPlacementSettings();
+                break;
+
+            case "display.target":
+                ApplyDisplayTarget();
+                break;
+
+            case "display.profiles":
+                if (bool.TryParse(value, out var profilesEnabled) && profilesEnabled)
+                    SaveWindowBounds();
+                break;
+
+            case "display.detect":
+                displaySignature = GetDisplaySignature();
+                if (bool.TryParse(value, out var detectEnabled) && detectEnabled)
+                    ApplyDisplayTarget();
+                break;
+
+            case "sensors.source":
+                hardwareEnabled = !string.Equals(value, "Windows API", StringComparison.OrdinalIgnoreCase);
+                telemetry?.SetHardwareEnabled(hardwareEnabled);
+                break;
+
+            case "general.tray":
+                SetTrayIcon(bool.TryParse(value, out var trayEnabled) && trayEnabled);
+                break;
+
+            case "performance.interval":
+                telemetry?.SetInterval(TimeSpan.FromMilliseconds(ReadPollingInterval(settings)));
+                break;
+
+            case "behavior.fullscreen":
+            case "behavior.pause":
+            case "behavior.games":
+            case "performance.fullscreen":
+                UpdateFullscreenBehavior();
+                break;
+        }
+
+        PublishSamples();
+    }
+
+    private void SetTrayIcon(bool enabled)
+    {
+        if (!enabled)
+        {
+            if (trayIcon is not null)
+            {
+                trayIcon.Visible = false;
+                trayIcon.Dispose();
+                trayIcon = null;
+            }
+            trayMenu?.Dispose();
+            trayMenu = null;
+            return;
+        }
+
+        if (trayIcon is null)
+            CreateTrayIcon();
     }
 
     private void UpdateFullscreenBehavior()
