@@ -857,12 +857,17 @@ public partial class MainWindow : Window
 
     private void ApplyBuiltInProfile(string profile)
     {
-        var all = DefaultSensorCatalog.Create().Select(sensor => sensor.Id).ToHashSet(StringComparer.Ordinal);
+        var defaultIds = DefaultSensorCatalog.Create().Select(sensor => sensor.Id).ToHashSet(StringComparer.Ordinal);
+        var all = new HashSet<string>(defaultIds, StringComparer.Ordinal);
+        if (_telemetry is not null)
+            all.UnionWith(_telemetry.SensorCatalog.Select(sensor => sensor.Id));
+
         var visible = profile switch
         {
             "Игровой" => new[] { "cpu.temperature", "cpu.load", "gpu.temperature", "gpu.load", "gpu.memory", "memory.usage", "cooling.fan-speed" }.ToHashSet(StringComparer.Ordinal),
             "Компактный" => new[] { "cpu.load", "gpu.load", "memory.usage", "network.throughput" }.ToHashSet(StringComparer.Ordinal),
-            _ => all
+            "Расширенный мониторинг" => all,
+            _ => defaultIds
         };
 
         _settings.HiddenMetricIds = all.Except(visible).ToList();
