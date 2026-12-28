@@ -1170,7 +1170,7 @@ public partial class WebView2PrototypeWindow : Window
     private void ResetSettingsHub()
     {
         var settings = LoadSettingsHub();
-        var confirm = !settings.TryGetValue("profiles.reset", out var confirmValue) ||
+        var confirm = !settings.TryGetValue("general.resetConfirm", out var confirmValue) ||
                       !bool.TryParse(confirmValue, out var confirmEnabled) || confirmEnabled;
         if (confirm && MessageBox.Show(this,
                 "Сбросить все настройки Windows System Monitor к значениям по умолчанию?",
