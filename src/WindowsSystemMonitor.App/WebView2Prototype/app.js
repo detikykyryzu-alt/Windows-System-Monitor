@@ -392,6 +392,8 @@
     document.getElementById("animations").checked = displaySettings.animations;
     applyVisualSettings();
     document.getElementById("cardFormat").value = displaySettings.cardFormat;
+    document.getElementById("historyPeriod").value = settings.cardsPeriod || "60 секунд";
+    document.getElementById("graphInterval").value = settings.graphInterval || "1 секунда";
     document.getElementById("temperatureUnits").value = displaySettings.temperatureUnits;
     document.getElementById("showUnavailable").checked = displaySettings.showUnavailable;
   }
@@ -501,6 +503,18 @@
     postToHost({ type: "appearanceSetting", key: "cards.format", value: event.target.value });
     for (const { card } of cards.values()) applyCardFormat(card);
   });
+  document.getElementById("historyPeriod").addEventListener("change", event => {
+    const periods = { "30 секунд": 30, "60 секунд": 60, "5 минут": 300, "15 минут": 900 };
+    displaySettings.historyPeriodSeconds = periods[event.target.value] || 60;
+    for (const [id, target] of cards) drawChart(id, target);
+    postToHost({ type: "appearanceSetting", key: "cards.period", value: event.target.value });
+  });
+  document.getElementById("graphInterval").addEventListener("change", event => {
+    const intervals = { "500 мс": 500, "1 секунда": 1000, "2 секунды": 2000, "5 секунд": 5000 };
+    displaySettings.graphIntervalMs = intervals[event.target.value] || 1000;
+    postToHost({ type: "appearanceSetting", key: "performance.graph", value: event.target.value });
+  });
+
   document.getElementById("temperatureUnits").addEventListener("change", event => {
     displaySettings.temperatureUnits = event.target.value;
     postToHost({ type: "appearanceSetting", key: "sensors.units", value: event.target.value });
