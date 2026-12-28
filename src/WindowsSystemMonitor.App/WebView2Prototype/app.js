@@ -28,7 +28,12 @@
     border: 45,
     font: "Средний",
     icons: "Средний",
-    animations: true
+    animations: true,
+    showIcon: true,
+    showTitle: true,
+    showUnit: true,
+    showGraph: true,
+    density: "Обычная"
   };
   const defaultAccents = {
     "Процессор": "#78b9e8",
@@ -43,7 +48,7 @@
   let orderedIds = loadOrder();
   let draggedId = null;
   let catalogSignature = "";
-  let settingsApplied = false;
+  let lastSettingsSignature = "";
   let catalogVisible = false;
   let displayOptionsSignature = "";
 
@@ -116,6 +121,7 @@
     root.style.setProperty("--font-scale", displaySettings.font === "Маленький" ? ".9" : displaySettings.font === "Большой" ? "1.12" : "1");
     root.style.setProperty("--icon-scale", displaySettings.icons === "Маленький" ? ".82" : displaySettings.icons === "Большой" ? "1.2" : "1");
     root.style.setProperty("--motion-duration", displaySettings.animations ? ".16s" : "0s");
+    widget.dataset.density = displaySettings.density;
 
     let blur = "28px";
     let alpha = ".84";
@@ -189,6 +195,10 @@
     const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
     chart.append(glow, line);
 
+    icon.hidden = !displaySettings.showIcon;
+    name.hidden = !displaySettings.showTitle;
+    unit.hidden = !displaySettings.showUnit;
+    chart.hidden = !displaySettings.showGraph;
     card.append(icon, info, chart);
     card.addEventListener("dragstart", onDragStart);
     card.addEventListener("dragover", onDragOver);
@@ -360,8 +370,10 @@
   }
 
   function applyAppearanceSettings(settings) {
-    if (!settings || settingsApplied) return;
-    settingsApplied = true;
+    if (!settings) return;
+    const signature = JSON.stringify(settings);
+    if (signature === lastSettingsSignature) return;
+    lastSettingsSignature = signature;
     const panel = document.getElementById("panelOpacity");
     const card = document.getElementById("cardOpacity");
     const gap = document.getElementById("cardGap");
@@ -385,6 +397,11 @@
     displaySettings.font = settings.font || "Средний";
     displaySettings.icons = settings.icons || "Средний";
     displaySettings.animations = String(settings.animations).toLowerCase() !== "false";
+    displaySettings.showIcon = settings.cardsIcon !== false;
+    displaySettings.showTitle = settings.cardsTitle !== false;
+    displaySettings.showUnit = settings.cardsUnit !== false;
+    displaySettings.showGraph = settings.cardsGraph !== false;
+    displaySettings.density = settings.cardsDensity || "Обычная";
     document.getElementById("theme").value = displaySettings.theme;
     document.getElementById("accent").value = displaySettings.accent;
     document.getElementById("material").value = displaySettings.material;
