@@ -37,6 +37,13 @@ public partial class WebView2PrototypeWindow : Window
     private bool telemetryPausedForFullscreen;
     private bool autoGameProfileActive;
     private string profileBeforeAutoGame = "Рабочий стол";
+    private IntPtr windowHandle;
+    private System.Windows.Interop.HwndSource? windowSource;
+    private bool hotkeyRegistered;
+    private const int GlobalHotkeyId = 0x4B41;
+    private const int WmHotkey = 0x0312;
+    private const uint ModControl = 0x0002;
+    private const uint ModAlt = 0x0001;
     private static string BoundsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "WindowsSystemMonitor", "webview2-prototype.json");
@@ -83,11 +90,22 @@ public partial class WebView2PrototypeWindow : Window
     [DllImport("shcore.dll")]
     private static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint virtualKey);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnregisterHotKey(IntPtr hwnd, int id);
+
     public WebView2PrototypeWindow()
     {
         InitializeComponent();
         Loaded += Window_Loaded;
+        SourceInitialized += (_, _) => InitializeHotkey();
         Closed += Window_Closed;
+        Browser.MouseEnter += (_, _) => ApplyHoverBehavior(true);
+        Browser.MouseLeave += (_, _) => ApplyHoverBehavior(false);
         boundsSaveTimer.Tick += (_, _) =>
         {
             boundsSaveTimer.Stop();
@@ -154,6 +172,8 @@ public partial class WebView2PrototypeWindow : Window
             telemetry.Start();
             fullscreenWatcher.Start();
             displayWatcher.Start();
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+            ApplyHotkeySetting(LoadSettingsHub().GetValueOrDefault("behavior.hotkeys", "Отключены"));
             UpdateFullscreenBehavior();
         }
         catch (Exception error)
@@ -1220,6 +1240,17 @@ public partial class WebView2PrototypeWindow : Window
             case "performance.fullscreen":
                 UpdateFullscreenBehavior();
                 break;
+
+            case "behavior.hotkeys":
+                ApplyHotkeySetting(value);
+                break;
+
+            case "behavior.hover":
+                ApplyHoverBehavior(false);
+                break;
+
+            case "behavior.wake":
+                break;
         }
 
         PublishSamples();
@@ -1337,6 +1368,72 @@ public partial class WebView2PrototypeWindow : Window
         }
     }
 
+    private void InitializeHotkey()
+    {
+        windowHandle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        windowSource = System.Windows.Interop.HwndSource.FromHwnd(windowHandle);
+        windowSource?.AddHook(WindowMessageHook);
+        ApplyHotkeySetting(LoadSettingsHub().GetValueOrDefault("behavior.hotkeys", "Отключены"));
+    }
+
+    private void ApplyHotkeySetting(string setting)
+    {
+        if (windowHandle == IntPtr.Zero)
+            return;
+
+        if (hotkeyRegistered)
+        {
+            UnregisterHotKey(windowHandle, GlobalHotkeyId);
+            hotkeyRegistered = false;
+        }
+
+        if (setting != "Настроить")
+            return;
+
+        var virtualKey = (uint)System.Windows.Input.KeyInterop.VirtualKeyFromKey(System.Windows.Input.Key.M);
+        hotkeyRegistered = RegisterHotKey(windowHandle, GlobalHotkeyId,
+            ModControl | ModAlt, virtualKey);
+        if (!hotkeyRegistered)
+        {
+            MessageBox.Show(this,
+                "Не удалось зарегистрировать Ctrl+Alt+M. Возможно, комбинация уже используется.",
+                "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private IntPtr WindowMessageHook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message == WmHotkey && wParam.ToInt32() == GlobalHotkeyId)
+        {
+            ToggleVisibility();
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    private void ApplyHoverBehavior(bool hovered)
+    {
+        var behavior = LoadSettingsHub().GetValueOrDefault("behavior.hover", "Без изменений");
+        Opacity = behavior == "Снижать прозрачность" && hovered ? 0.72 : 1;
+    }
+
+    private void OnPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (e.Mode != Microsoft.Win32.PowerModes.Resume)
+            return;
+        var settings = LoadSettingsHub();
+        if (settings.TryGetValue("behavior.wake", out var wakeValue) &&
+            bool.TryParse(wakeValue, out var wakeEnabled) && !wakeEnabled)
+            return;
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            telemetry?.Resume();
+            telemetryPausedForFullscreen = false;
+            UpdateFullscreenBehavior();
+        }));
+    }
+
     private void UpdateFullscreenBehavior()
     {
         if (telemetry is null || !IsLoaded)
@@ -1427,6 +1524,10 @@ public partial class WebView2PrototypeWindow : Window
         boundsSaveTimer.Stop();
         fullscreenWatcher.Stop();
         displayWatcher.Stop();
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        if (hotkeyRegistered && windowHandle != IntPtr.Zero)
+            UnregisterHotKey(windowHandle, GlobalHotkeyId);
+        windowSource?.RemoveHook(WindowMessageHook);
         SaveWindowBounds();
         if (trayIcon is not null)
         {
