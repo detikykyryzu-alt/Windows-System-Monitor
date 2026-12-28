@@ -403,6 +403,9 @@
     document.getElementById("topmost").checked = settings.topmost === true;
     document.getElementById("layoutLock").checked = settings.layoutLock === true;
     document.getElementById("layoutResize").checked = settings.layoutResize !== false;
+    document.getElementById("hideFullscreen").checked = settings.hideFullscreen !== false;
+    document.getElementById("pauseFullscreen").checked = settings.pauseFullscreen === true;
+    document.getElementById("slowGames").checked = settings.slowGames !== false;
   }
 
   function persistRangeSetting(key, value, immediate = false) {
@@ -471,6 +474,15 @@
   });
   document.getElementById("layoutResize").addEventListener("change", event => {
     postToHost({ type: "appearanceSetting", key: "layout.resize", value: String(event.target.checked) });
+  });
+  document.getElementById("hideFullscreen").addEventListener("change", event => {
+    postToHost({ type: "appearanceSetting", key: "behavior.fullscreen", value: String(event.target.checked) });
+  });
+  document.getElementById("pauseFullscreen").addEventListener("change", event => {
+    postToHost({ type: "appearanceSetting", key: "behavior.pause", value: String(event.target.checked) });
+  });
+  document.getElementById("slowGames").addEventListener("change", event => {
+    postToHost({ type: "appearanceSetting", key: "behavior.games", value: String(event.target.checked) });
   });
 
   bindRange("panelOpacity", "--panel-opacity", "appearance.panelOpacity", value => (value / 100).toFixed(2));
