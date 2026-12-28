@@ -43,10 +43,14 @@ public sealed class MetricRow(string id, string name, string category, string un
         }
     }
 
-    public void MarkUnavailable()
+    public void MarkUnavailable(string reason = "Датчик не обнаружен или временно недоступен")
     {
         Value = "—";
-        State = "Датчик не обнаружен или временно недоступен";
+        State = reason;
+        // Do not leave a misleading historical curve visible while the source is unavailable.
+        history.Clear();
+        TrendPoints = [];
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TrendPoints)));
     }
 
     private void RefreshTrend()
