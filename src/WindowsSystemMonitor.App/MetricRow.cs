@@ -23,21 +23,39 @@ public sealed class MetricRow(string id, string name, string category, string un
     public string State { get => state; private set => SetField(ref this.state, value); }
     public PointCollection TrendPoints { get; private set; } = [];
 
-    public event PropertyChangedEventHandler? PropertyChanged;
+    public string IconGlyph => Id switch
+    {
+        "cpu.temperature" => "▦", "cpu.load" => "◉",
+        "gpu.temperature" => "▣", "gpu.load" => "◉",
+        "gpu.memory" => "▤", "memory.usage" => "▥",
+        "cpu.frequency" => "∿", "storage.temperature" => "▱",
+        "network.throughput" => "⌁", "cooling.fan-speed" => "✣",
+        _ => "◈"
+    };
 
+    public Brush IconBrush => MetricAccent;
+    public Brush TrendBrush => MetricAccent;
+    private Brush MetricAccent => Id switch
+    {
+        "gpu.temperature" or "gpu.load" or "gpu.memory" => new SolidColorBrush(Color.FromRgb(166, 139, 218)),
+        "storage.temperature" or "cooling.fan-speed" => new SolidColorBrush(Color.FromRgb(112, 190, 164)),
+        "memory.usage" => new SolidColorBrush(Color.FromRgb(112, 174, 207)),
+        "network.throughput" => new SolidColorBrush(Color.FromRgb(145, 139, 210)),
+        _ => new SolidColorBrush(Color.FromRgb(105, 174, 218))
+    };
+
+    public event PropertyChangedEventHandler? PropertyChanged;
     public void Update(MetricSample sample)
     {
         Value = sample.Value;
         State = sample.State;
-
         if (double.TryParse(sample.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var numeric) ||
             double.TryParse(sample.Value, NumberStyles.Float, CultureInfo.CurrentCulture, out numeric))
         {
             if (double.IsFinite(numeric))
             {
                 history.Enqueue(numeric);
-                while (history.Count > HistoryCapacity)
-                    history.Dequeue();
+                while (history.Count > HistoryCapacity) history.Dequeue();
                 RefreshTrend();
             }
         }
@@ -47,7 +65,6 @@ public sealed class MetricRow(string id, string name, string category, string un
     {
         Value = "—";
         State = reason;
-        // Do not leave a misleading historical curve visible while the source is unavailable.
         history.Clear();
         TrendPoints = [];
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TrendPoints)));
@@ -56,9 +73,7 @@ public sealed class MetricRow(string id, string name, string category, string un
     private void RefreshTrend()
     {
         var values = history.ToArray();
-        if (values.Length < 2)
-            return;
-
+        if (values.Length < 2) return;
         var min = values.Min();
         var max = values.Max();
         var range = Math.Max(max - min, 0.0001);
@@ -66,10 +81,9 @@ public sealed class MetricRow(string id, string name, string category, string un
         for (var i = 0; i < values.Length; i++)
         {
             var x = i * 100d / (values.Length - 1);
-            var y = 17d - ((values[i] - min) / range * 14d);
+            var y = 24d - ((values[i] - min) / range * 20d);
             points.Add(new Point(x, y));
         }
-
         TrendPoints = points;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TrendPoints)));
     }
