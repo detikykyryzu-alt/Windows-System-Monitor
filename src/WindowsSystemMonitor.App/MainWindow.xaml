@@ -44,7 +44,8 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Background="#B9232D40" BorderBrush="#37475E78" BorderThickness="1"
-                                    CornerRadius="8" Padding="8" Margin="0,0,0,7" ToolTip="{Binding State}">
+                                    CornerRadius="8" Padding="8" Margin="0,0,0,7" ToolTip="{Binding State}"
+                                    Visibility="{Binding CardVisibility}">
                                 <Grid MinHeight="48">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="34"/>
