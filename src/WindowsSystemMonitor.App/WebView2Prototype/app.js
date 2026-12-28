@@ -33,7 +33,9 @@
     showTitle: true,
     showUnit: true,
     showGraph: true,
-    density: "Обычная"
+    density: "Обычная",
+    thresholdsEnabled: false,
+    showThresholds: false
   };
   const defaultAccents = {
     "Процессор": "#78b9e8",
@@ -246,12 +248,24 @@
     const display = metric.available ? temperatureDisplay(metric) : { value: "—", unit: metric.unit || "" };
     target.value.textContent = display.value;
     target.unit.textContent = display.unit;
-    target.state.textContent = metric.state || (metric.available ? "Датчик доступен" : "Нет актуального показания");
+    const numericValue = metric.available ? Number(String(metric.value).replace(",", ".")) : Number.NaN;
+    const lowThreshold = metric.thresholdLow === "" || metric.thresholdLow == null
+      ? Number.NaN : Number(metric.thresholdLow);
+    const highThreshold = metric.thresholdHigh === "" || metric.thresholdHigh == null
+      ? Number.NaN : Number(metric.thresholdHigh);
+    const belowThreshold = displaySettings.thresholdsEnabled && displaySettings.showThresholds &&
+      Number.isFinite(numericValue) && Number.isFinite(lowThreshold) && numericValue < lowThreshold;
+    const aboveThreshold = displaySettings.thresholdsEnabled && displaySettings.showThresholds &&
+      Number.isFinite(numericValue) && Number.isFinite(highThreshold) && numericValue > highThreshold;
+    const thresholdWarning = belowThreshold ? "⚠ Ниже порога" : aboveThreshold ? "⚠ Выше порога" : "";
+    target.state.textContent = thresholdWarning || metric.state ||
+      (metric.available ? "Датчик доступен" : "Нет актуального показания");
     target.card.classList.toggle("unavailable", !metric.available);
+    target.card.classList.toggle("threshold-alert", belowThreshold || aboveThreshold);
     applyCardFormat(target.card);
 
     if (metric.available) {
-      const numeric = Number(String(metric.value).replace(",", "."));
+      const numeric = numericValue;
       if (Number.isFinite(numeric)) {
         const now = Date.now();
         const last = lastRecorded.get(metric.id) || 0;
@@ -344,7 +358,7 @@
     });
     catalogList.replaceChildren();
     for (const metric of filtered) {
-      const label = document.createElement("label");
+      const label = document.createElement("div");
       label.className = "catalog-item";
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
@@ -364,7 +378,38 @@
       meta.className = "catalog-item-meta";
       meta.textContent = [metric.hardwareName, metric.category, metric.unit].filter(Boolean).join(" · ");
       text.append(name, meta);
-      label.append(checkbox, text);
+      const thresholdDetails = document.createElement("details");
+      thresholdDetails.className = "catalog-threshold";
+      const thresholdSummary = document.createElement("summary");
+      thresholdSummary.textContent = "Пороги";
+      const thresholdEditor = document.createElement("div");
+      thresholdEditor.className = "catalog-threshold-editor";
+      const lowInput = document.createElement("input");
+      lowInput.type = "number";
+      lowInput.step = "any";
+      lowInput.placeholder = "Мин.";
+      lowInput.setAttribute("aria-label", "Нижний порог");
+      lowInput.value = metric.thresholdLow || "";
+      const highInput = document.createElement("input");
+      highInput.type = "number";
+      highInput.step = "any";
+      highInput.placeholder = "Макс.";
+      highInput.setAttribute("aria-label", "Верхний порог");
+      highInput.value = metric.thresholdHigh || "";
+      const saveThreshold = document.createElement("button");
+      saveThreshold.type = "button";
+      saveThreshold.textContent = "Сохранить";
+      saveThreshold.addEventListener("click", () => {
+        postToHost({
+          type: "sensorThreshold",
+          id: metric.id,
+          low: lowInput.value.trim(),
+          high: highInput.value.trim()
+        });
+      });
+      thresholdEditor.append(lowInput, highInput, saveThreshold);
+      thresholdDetails.append(thresholdSummary, thresholdEditor);
+      label.append(checkbox, text, thresholdDetails);
       catalogList.append(label);
     }
     const visibleCount = allMetrics.filter(isVisible).length;
@@ -404,6 +449,8 @@
     displaySettings.showUnit = settings.cardsUnit !== false;
     displaySettings.showGraph = settings.cardsGraph !== false;
     displaySettings.density = settings.cardsDensity || "Обычная";
+    displaySettings.thresholdsEnabled = settings.sensorsThresholdsEnabled === true;
+    displaySettings.showThresholds = settings.cardsThresholdEnabled === true;
     catalogSearch.hidden = settings.sensorSearch === false;
     catalogCategory.hidden = settings.sensorCategories === false;
     document.getElementById("theme").value = displaySettings.theme;
@@ -652,7 +699,8 @@
         allMetrics = Array.isArray(message.metrics) ? message.metrics : [];
         metricsById = new Map(allMetrics.map(metric => [metric.id, metric]));
         catalogSignature = allMetrics.map(metric =>
-          [metric.id, metric.visible, metric.name, metric.available].join(":")).join("|");
+          [metric.id, metric.visible, metric.name, metric.available,
+            metric.thresholdLow, metric.thresholdHigh].join(":")).join("|");
         applyAppearanceSettings(message.settings);
         updateDisplayControls(message.displays, message.settings);
         if (catalogSignature !== previousSignature || lastSettingsSignature !== previousSettingsSignature) {
