@@ -16,6 +16,10 @@ public sealed class MetricRow(string id, string name, string category, string un
     private DateTimeOffset? lastGraphSample;
     private bool isAvailable;
     private bool showUnavailable = true;
+    private readonly string baseUnit = unit;
+    private string unitValue = unit;
+    private string temperatureUnit = "Авто";
+    private MetricSample? lastSample;
     private string value = "—";
     private string state = "Источник данных ещё не подключён";
     private readonly Queue<(DateTimeOffset Timestamp, double Value)> history = new();
@@ -23,7 +27,7 @@ public sealed class MetricRow(string id, string name, string category, string un
     public string Id { get; } = id;
     public string Name { get; } = name;
     public string Category { get; } = category;
-    public string Unit { get; } = unit;
+    public string Unit { get => unitValue; private set => SetField(ref unitValue, value); }
     public string Value { get => value; private set => SetField(ref this.value, value); }
     public string State { get => state; private set => SetField(ref this.state, value); }
     public Visibility CardVisibility => isAvailable || showUnavailable ? Visibility.Visible : Visibility.Collapsed;
@@ -58,6 +62,19 @@ public sealed class MetricRow(string id, string name, string category, string un
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardVisibility)));
     }
 
+    public void SetTemperatureUnit(string unit)
+    {
+        var normalized = unit is "Цельсий" or "Фаренгейт" or "Кельвин" ? unit : "Авто";
+        if (temperatureUnit == normalized) return;
+        temperatureUnit = normalized;
+        history.Clear();
+        lastGraphSample = null;
+        if (lastSample is not null)
+            Update(lastSample);
+        else
+            Unit = baseUnit;
+    }
+
     public void SetHistoryConfiguration(TimeSpan period, TimeSpan interval)
     {
         historyPeriod = TimeSpan.FromSeconds(Math.Clamp(period.TotalSeconds, 10, 3600));
@@ -68,12 +85,36 @@ public sealed class MetricRow(string id, string name, string category, string un
 
     public void Update(MetricSample sample)
     {
+        lastSample = sample;
         isAvailable = true;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardVisibility)));
-        Value = sample.Value;
         State = sample.State;
-        if (double.TryParse(sample.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var numeric) ||
-            double.TryParse(sample.Value, NumberStyles.Float, CultureInfo.CurrentCulture, out numeric))
+
+        var displayValue = sample.Value;
+        var displayUnit = sample.Unit;
+        if (sample.Unit == "°C" &&
+            double.TryParse(sample.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var celsius))
+        {
+            switch (temperatureUnit)
+            {
+                case "Фаренгейт":
+                    displayValue = (celsius * 9d / 5d + 32d).ToString("0.##", CultureInfo.InvariantCulture);
+                    displayUnit = "°F";
+                    break;
+                case "Кельвин":
+                    displayValue = (celsius + 273.15d).ToString("0.##", CultureInfo.InvariantCulture);
+                    displayUnit = "K";
+                    break;
+                case "Цельсий":
+                    displayUnit = "°C";
+                    break;
+            }
+        }
+        Unit = displayUnit;
+        Value = displayValue;
+
+        if (double.TryParse(displayValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var numeric) ||
+            double.TryParse(displayValue, NumberStyles.Float, CultureInfo.CurrentCulture, out numeric))
         {
             if (double.IsFinite(numeric))
             {
@@ -100,6 +141,8 @@ public sealed class MetricRow(string id, string name, string category, string un
     {
         isAvailable = false;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardVisibility)));
+        lastSample = null;
+        Unit = baseUnit;
         Value = "—";
         State = reason;
         history.Clear();
