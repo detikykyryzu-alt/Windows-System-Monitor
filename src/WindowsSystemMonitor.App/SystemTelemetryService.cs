@@ -38,11 +38,13 @@ public sealed class SystemTelemetryService : IDisposable
 
     public void Dispose()
     {
+        disposed = true;
         timer.Stop();
         hardware.Dispose();
     }
 
     private int polling;
+    private volatile bool disposed;
 
     private async Task PollAsync()
     {
@@ -66,7 +68,8 @@ public sealed class SystemTelemetryService : IDisposable
                 return current;
             });
 
-            SamplesUpdated?.Invoke(samples);
+            if (!disposed)
+                SamplesUpdated?.Invoke(samples);
         }
         finally
         {
