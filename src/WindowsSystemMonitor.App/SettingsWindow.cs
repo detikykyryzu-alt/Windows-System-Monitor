@@ -116,10 +116,10 @@ public sealed class SettingsWindow : Window
             status.Text = "Проверка GitHub Releases…";
             var result = await UpdateService.CheckAsync();
             var details = result.UpdateAvailable
-                ? $"Доступна версия {result.LatestVersion}.\\n\\n{result.ReleaseNotes}"
+                ? $"Доступна версия {result.LatestVersion}.\n\n{result.ReleaseNotes}"
                 : result.Message;
             var choice = MessageBox.Show(this,
-                $"Установленная версия: {result.CurrentVersion}\\nПоследняя версия: {result.LatestVersion}\\n\\n{details}\\n\\nОткрыть страницу GitHub Releases?",
+                $"Установленная версия: {result.CurrentVersion}\nПоследняя версия: {result.LatestVersion}\n\n{details}\n\nОткрыть страницу GitHub Releases?",
                 "Обновления Windows System Monitor",
                 MessageBoxButton.YesNo, MessageBoxImage.Information);
             if (choice == MessageBoxResult.Yes && Uri.TryCreate(result.ReleaseUrl, UriKind.Absolute, out var releaseUri))
