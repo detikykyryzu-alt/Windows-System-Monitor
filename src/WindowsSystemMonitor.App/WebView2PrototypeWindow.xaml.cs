@@ -28,6 +28,10 @@ public partial class WebView2PrototypeWindow : Window
     private Forms.NotifyIcon? trayIcon;
     private Forms.ContextMenuStrip? trayMenu;
     private readonly DispatcherTimer boundsSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private readonly DispatcherTimer fullscreenWatcher = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool hiddenForFullscreen;
+    private bool hiddenByUser;
+    private bool telemetryPausedForFullscreen;
     private static string BoundsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "WindowsSystemMonitor", "webview2-prototype.json");
@@ -42,6 +46,7 @@ public partial class WebView2PrototypeWindow : Window
             boundsSaveTimer.Stop();
             SaveWindowBounds();
         };
+        fullscreenWatcher.Tick += (_, _) => UpdateFullscreenBehavior();
         SizeChanged += (_, _) => ScheduleBoundsSave();
         LocationChanged += (_, _) => ScheduleBoundsSave();
     }
@@ -98,6 +103,8 @@ public partial class WebView2PrototypeWindow : Window
             telemetry.ErrorOccurred += Telemetry_ErrorOccurred;
             telemetry.SetInterval(TimeSpan.FromMilliseconds(ReadPollingInterval(settings)));
             telemetry.Start();
+            fullscreenWatcher.Start();
+            UpdateFullscreenBehavior();
         }
         catch (Exception error)
         {
@@ -160,9 +167,13 @@ public partial class WebView2PrototypeWindow : Window
     private void ToggleVisibility()
     {
         if (IsVisible)
+        {
+            hiddenByUser = true;
             Hide();
+        }
         else
         {
+            hiddenByUser = false;
             Show();
             Activate();
         }
@@ -377,6 +388,12 @@ public partial class WebView2PrototypeWindow : Window
                              bool.TryParse(layoutLockValue, out var isLayoutLocked) && isLayoutLocked,
                 layoutResize = !settings.TryGetValue("layout.resize", out var layoutResizeValue) ||
                                !bool.TryParse(layoutResizeValue, out var isLayoutResizeEnabled) || isLayoutResizeEnabled,
+                hideFullscreen = !settings.TryGetValue("behavior.fullscreen", out var hideFullscreenValue) ||
+                                 !bool.TryParse(hideFullscreenValue, out var isHideFullscreenEnabled) || isHideFullscreenEnabled,
+                pauseFullscreen = settings.TryGetValue("behavior.pause", out var pauseFullscreenValue) &&
+                                  bool.TryParse(pauseFullscreenValue, out var isPauseFullscreenEnabled) && isPauseFullscreenEnabled,
+                slowGames = !settings.TryGetValue("behavior.games", out var slowGamesValue) ||
+                            !bool.TryParse(slowGamesValue, out var isSlowGamesEnabled) || isSlowGamesEnabled,
                 showUnavailable = !settings.TryGetValue("sensors.unavailable", out var unavailableValue) ||
                                   !bool.TryParse(unavailableValue, out var showUnavailableValue) || showUnavailableValue,
                 historyPeriodSeconds = settings.GetValueOrDefault("cards.period", "60 секунд") switch
@@ -555,6 +572,13 @@ public partial class WebView2PrototypeWindow : Window
                         ResizeMode = resizeEnabled ? System.Windows.ResizeMode.CanResize : System.Windows.ResizeMode.NoResize;
                         PublishSamples();
                     }
+                    else if (key is "behavior.fullscreen" or "behavior.pause" or "behavior.games" &&
+                             bool.TryParse(value, out var behaviorEnabled))
+                    {
+                        SaveSettingsHubValue(key, behaviorEnabled.ToString());
+                        UpdateFullscreenBehavior();
+                        PublishSamples();
+                    }
                     break;
             }
         }
@@ -569,6 +593,60 @@ public partial class WebView2PrototypeWindow : Window
                 }));
             }
         }
+    }
+
+    private void UpdateFullscreenBehavior()
+    {
+        if (telemetry is null || !IsLoaded)
+            return;
+
+        var settings = LoadSettingsHub();
+        var fullscreen = MonitorWorkArea.IsForegroundFullscreen(this);
+        var hideInFullscreen = fullscreen &&
+            (!settings.TryGetValue("behavior.fullscreen", out var hideValue) ||
+             !bool.TryParse(hideValue, out var hideEnabled) || hideEnabled);
+
+        if (hideInFullscreen && IsVisible)
+        {
+            hiddenForFullscreen = true;
+            Hide();
+        }
+        else if (!hideInFullscreen && hiddenForFullscreen)
+        {
+            hiddenForFullscreen = false;
+            if (!hiddenByUser)
+            {
+                Show();
+                Activate();
+            }
+        }
+
+        var pausePolling = fullscreen &&
+            ((settings.TryGetValue("behavior.pause", out var pauseValue) &&
+              bool.TryParse(pauseValue, out var pauseEnabled) && pauseEnabled) ||
+             (settings.TryGetValue("performance.fullscreen", out var performancePauseValue) &&
+              bool.TryParse(performancePauseValue, out var performancePause) && performancePause));
+
+        if (pausePolling && !telemetryPausedForFullscreen)
+        {
+            telemetry.Pause();
+            telemetryPausedForFullscreen = true;
+        }
+        else if (!pausePolling && telemetryPausedForFullscreen)
+        {
+            telemetry.Resume();
+            telemetryPausedForFullscreen = false;
+        }
+
+        var configured = settings.GetValueOrDefault("performance.interval", "1000 мс");
+        var normalInterval = int.TryParse(configured.Split(' ')[0], out var parsed)
+            ? Math.Clamp(parsed, 250, 10000)
+            : 1000;
+        var slowForGames = fullscreen &&
+            (!settings.TryGetValue("behavior.games", out var gamesValue) ||
+             !bool.TryParse(gamesValue, out var gamesEnabled) || gamesEnabled);
+        telemetry.SetInterval(TimeSpan.FromMilliseconds(
+            slowForGames ? Math.Max(normalInterval, 5000) : normalInterval));
     }
 
     private void ApplyPlacementSettings()
@@ -599,6 +677,7 @@ public partial class WebView2PrototypeWindow : Window
     private void Window_Closed(object? sender, EventArgs e)
     {
         boundsSaveTimer.Stop();
+        fullscreenWatcher.Stop();
         SaveWindowBounds();
         if (trayIcon is not null)
         {
