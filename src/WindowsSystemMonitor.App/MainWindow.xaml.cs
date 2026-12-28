@@ -831,7 +831,7 @@ public partial class MainWindow : Window
         {
             ApplyHoverBehavior(WidgetSurface.IsMouseOver);
         }
-        else if (key is "behavior.fullscreen" or "behavior.games" or "behavior.pause" or "behavior.wake" or "profiles.auto")
+        else if (key is "behavior.fullscreen" or "behavior.games" or "behavior.wake" or "profiles.auto")
         {
             UpdateFullscreenBehavior();
         }
