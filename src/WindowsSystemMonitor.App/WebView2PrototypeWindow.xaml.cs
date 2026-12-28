@@ -263,23 +263,16 @@ public partial class WebView2PrototypeWindow : Window
 
             var width = ReadBound(root, "Width", Width);
             var height = ReadBound(root, "Height", Height);
-            var left = ReadBound(root, "Left", double.NaN);
-            var top = ReadBound(root, "Top", double.NaN);
-            Width = Math.Clamp(width, MinWidth, Math.Max(MinWidth, Math.Min(900, SystemParameters.WorkArea.Width - 16)));
-            Height = Math.Clamp(height, MinHeight, Math.Max(MinHeight, Math.Min(1600, SystemParameters.WorkArea.Height - 16)));
-            if (double.IsFinite(left) && double.IsFinite(top) &&
-                left >= SystemParameters.VirtualScreenLeft - Width + 80 &&
-                left <= SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 80 &&
-                top >= SystemParameters.VirtualScreenTop - Height + 80 &&
-                top <= SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 80)
-            {
-                Left = left;
-                Top = top;
-            }
-            else
-            {
-                ApplyDisplayTarget();
-            }
+            var targetScreen = ResolveTargetScreen();
+            var targetWorkArea = targetScreen?.WorkingArea;
+            var (scaleX, scaleY) = targetScreen is null ? (1d, 1d) : GetDpiScale(targetScreen);
+            var maxWidth = targetWorkArea is null ? 900 : Math.Max(MinWidth, (targetWorkArea.Value.Width - 16) / scaleX);
+            var maxHeight = targetWorkArea is null ? 1600 : Math.Max(MinHeight, (targetWorkArea.Value.Height - 16) / scaleY);
+            Width = Math.Clamp(width, MinWidth, Math.Max(MinWidth, Math.Min(900, maxWidth)));
+            Height = Math.Clamp(height, MinHeight, Math.Max(MinHeight, Math.Min(1600, maxHeight)));
+            // The selected monitor owns placement; legacy global coordinates are never allowed
+            // to pull the widget onto a different display after an upgrade.
+            ApplyDisplayTarget();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
