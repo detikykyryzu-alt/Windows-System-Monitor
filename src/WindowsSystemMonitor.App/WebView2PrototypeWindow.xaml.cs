@@ -1145,9 +1145,9 @@ public partial class WebView2PrototypeWindow : Window
                 Directory.CreateDirectory(directory);
                 if (File.Exists(DiagnosticLogPath) && new FileInfo(DiagnosticLogPath).Length >= 1_000_000)
                     File.Move(DiagnosticLogPath, DiagnosticLogPath + ".1", true);
-                var safeMessage = message.Replace("\\r", " ").Replace("\\n", " ");
+                var safeMessage = message.Replace("\r", " ").Replace("\n", " ");
                 File.AppendAllText(DiagnosticLogPath,
-                    $"{DateTimeOffset.Now:O}\\t{level}\\t{safeMessage}{Environment.NewLine}");
+                    $"{DateTimeOffset.Now:O}\t{level}\t{safeMessage}{Environment.NewLine}");
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
