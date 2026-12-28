@@ -404,6 +404,8 @@
     displaySettings.showUnit = settings.cardsUnit !== false;
     displaySettings.showGraph = settings.cardsGraph !== false;
     displaySettings.density = settings.cardsDensity || "Обычная";
+    catalogSearch.hidden = settings.sensorSearch === false;
+    catalogCategory.hidden = settings.sensorCategories === false;
     document.getElementById("theme").value = displaySettings.theme;
     document.getElementById("accent").value = displaySettings.accent;
     document.getElementById("material").value = displaySettings.material;
