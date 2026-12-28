@@ -55,7 +55,7 @@ public sealed class HardwareSensorService : IDisposable
             var gpuLoads = new List<float>();
             var storageTemperatures = new List<float>();
             var fanSpeeds = new List<float>();
-            var gpuMemory = new List<float>();
+            var gpuMemoryGb = new List<float>();
 
             VisitHardware(computer.Hardware, hardware =>
             {
@@ -85,7 +85,7 @@ public sealed class HardwareSensorService : IDisposable
                         gpuLoads.Add(value);
                     else if (isGpu && sensorName.Contains("memory", StringComparison.OrdinalIgnoreCase) &&
                              (sensorType == "Data" || sensorType == "SmallData"))
-                        gpuMemory.Add(value);
+                        gpuMemoryGb.Add(sensorType == "SmallData" ? value / 1024f : value);
                     else if (isStorage && sensorType == "Temperature")
                         storageTemperatures.Add(value);
 
@@ -104,7 +104,7 @@ public sealed class HardwareSensorService : IDisposable
             // LHM exposes GPU memory sensor values using its Data/SmallData
             // units. Keep the native numeric value only when a matching sensor
             // is present; the device-specific interpretation is validated later.
-            AddMaximum(samples, "gpu.memory", gpuMemory, "ГБ", "LibreHardwareMonitor");
+            AddMaximum(samples, "gpu.memory", gpuMemoryGb, "ГБ", "LibreHardwareMonitor");
         }
         catch (Exception error)
         {
