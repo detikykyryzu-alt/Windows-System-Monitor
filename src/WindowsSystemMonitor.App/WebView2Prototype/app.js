@@ -423,6 +423,7 @@
     document.getElementById("displayDetect").checked = settings.displayDetect !== false;
     document.getElementById("layoutOffset").value = settings.layoutOffset ?? "18";
     document.getElementById("topmost").checked = settings.topmost === true;
+    document.getElementById("layoutFree").checked = settings.layoutFree !== false;
     document.getElementById("layoutLock").checked = settings.layoutLock === true;
     document.getElementById("layoutResize").checked = settings.layoutResize !== false;
     document.getElementById("hideFullscreen").checked = settings.hideFullscreen !== false;
@@ -539,6 +540,9 @@
   bindRange("layoutOffset", "--layout-offset", "layout.offset", value => value + "px");
   document.getElementById("topmost").addEventListener("change", event => {
     postToHost({ type: "appearanceSetting", key: "behavior.topmost", value: String(event.target.checked) });
+  });
+  document.getElementById("layoutFree").addEventListener("change", event => {
+    postToHost({ type: "appearanceSetting", key: "layout.free", value: String(event.target.checked) });
   });
   document.getElementById("layoutLock").addEventListener("change", event => {
     postToHost({ type: "appearanceSetting", key: "layout.lock", value: String(event.target.checked) });
