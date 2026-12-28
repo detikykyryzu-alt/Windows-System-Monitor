@@ -220,6 +220,14 @@ public partial class MainWindow : Window
         }));
     }
 
+    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ButtonState == MouseButtonState.Pressed && e.ChangedButton == MouseButton.Left && e.OriginalSource is not Button)
+        {
+            try { DragMove(); } catch (InvalidOperationException) { }
+        }
+    }
+
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
         var settingsWindow = new SettingsWindow(_settings.Transparency, ApplySettingsHubValue)
@@ -670,8 +678,6 @@ public partial class MainWindow : Window
             cardBorder.BorderBrush = new SolidColorBrush(border);
         }
 
-        foreach (var chart in FindVisualChildren<Polyline>(MetricsList))
-            chart.Stroke = new SolidColorBrush(accentColor);
 
         SettingsButton.Background = new SolidColorBrush(light
             ? Color.FromArgb(235, 232, 239, 248) : Color.FromArgb(38, 52, 72, 94));
