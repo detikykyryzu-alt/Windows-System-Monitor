@@ -27,7 +27,7 @@ public sealed class SettingsWindow : Window
     {
         "layout.mode", "layout.free",
         "sensors.thresholds",
-        "cards.format", "cards.threshold",
+        "cards.threshold",
         "display.target", "display.profiles", "display.dpi", "display.portrait",
         "performance.perSensor", "performance.hidden",
         "diagnostics.approval"
@@ -238,7 +238,7 @@ public sealed class SettingsWindow : Window
             Check("sensors.thresholds","Предупреждения и пороги","true","Пользовательские границы."),
             Check("sensors.categories","Категории CPU/GPU/RAM/SSD/сеть/охлаждение","true","Фильтры категорий.")]),
         new("Карточки","Содержимое и индивидуальное оформление метрик.",[
-            Choice("cards.format","Формат значения","Авто","Число, процент, график или шкала.","Авто","Число","Процент","График","Шкала"),
+            Choice("cards.format","Формат значения","Авто","Авто — значение и график; Число — только значение; График — только история.","Авто","Число","График"),
             Check("cards.icon","Показывать значок","true","Иконка метрики."),
             Check("cards.title","Показывать название","true","Название карточки."),
             Check("cards.unit","Показывать единицы","true","°C, %, МБ/с и т. п."),
