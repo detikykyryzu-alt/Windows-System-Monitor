@@ -95,6 +95,18 @@
       <section class="settings-page" id="placementPage" hidden>
         <div class="settings-heading">Размещение и поведение</div>
         <label class="setting-row setting-choice">
+          <span>Монитор</span>
+          <select id="displayTarget"><option value="">Обнаружение дисплеев…</option></select>
+        </label>
+        <label class="setting-row setting-check">
+          <span>Отдельное положение на каждом мониторе</span>
+          <input id="displayProfiles" type="checkbox" checked>
+        </label>
+        <label class="setting-row setting-check">
+          <span>Автообнаружение и перенос при отключении</span>
+          <input id="displayDetect" type="checkbox" checked>
+        </label>
+        <label class="setting-row setting-choice">
           <span>Сторона экрана</span>
           <select id="layoutSide"><option>Справа</option><option>Слева</option><option>Свободно</option></select>
         </label>
