@@ -111,7 +111,12 @@ public sealed class MetricRow(string id, string name, string category, string un
     private void RefreshTrend()
     {
         var values = history.Select(point => point.Value).ToArray();
-        if (values.Length < 2) return;
+        if (values.Length < 2)
+        {
+            TrendPoints = [];
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TrendPoints)));
+            return;
+        }
         var min = values.Min();
         var max = values.Max();
         var range = Math.Max(max - min, 0.0001);
