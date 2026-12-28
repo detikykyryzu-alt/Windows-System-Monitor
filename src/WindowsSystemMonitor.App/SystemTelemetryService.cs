@@ -9,7 +9,8 @@ public sealed record MetricSample(string Value, string Unit, string State);
 public sealed class SystemTelemetryService : IDisposable
 {
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private readonly HardwareSensorService hardware = new();
+    private HardwareSensorService? hardware;
+    private readonly object hardwareGate = new();
     private ulong previousIdle;
     private ulong previousKernel;
     private ulong previousUser;
@@ -18,14 +19,16 @@ public sealed class SystemTelemetryService : IDisposable
     private bool hasCpuBaseline;
     private bool hasNetworkBaseline;
 
-    public IReadOnlyList<HardwareSensorDescriptor> SensorCatalog => hardware.SensorCatalog;
+    public IReadOnlyList<HardwareSensorDescriptor> SensorCatalog => hardware?.SensorCatalog ?? Array.Empty<HardwareSensorDescriptor>();
+    public string? LastError { get; private set; }
 
     public Task<IReadOnlyList<HardwareSensorDescriptor>> RefreshSensorCatalogAsync()
     {
         return Task.Run<IReadOnlyList<HardwareSensorDescriptor>>(() =>
         {
-            _ = hardware.ReadSamples();
-            return hardware.SensorCatalog;
+            var source = GetHardware();
+            _ = source.ReadSamples();
+            return source.SensorCatalog;
         });
     }
 
@@ -51,7 +54,11 @@ public sealed class SystemTelemetryService : IDisposable
     {
         disposed = true;
         timer.Stop();
-        hardware.Dispose();
+        lock (hardwareGate)
+        {
+            hardware?.Dispose();
+            hardware = null;
+        }
     }
 
     private int polling;
@@ -73,18 +80,34 @@ public sealed class SystemTelemetryService : IDisposable
                 AddMemory(current);
                 AddNetwork(current);
 
-                foreach (var sample in hardware.ReadSamples())
+                foreach (var sample in GetHardware().ReadSamples())
                     current[sample.Key] = sample.Value;
 
                 return current;
             });
 
+            LastError = null;
             if (!disposed)
                 SamplesUpdated?.Invoke(samples);
+        }
+        catch (Exception error)
+        {
+            // A failed sensor/provider cycle must never escape the async timer callback.
+            LastError = $"Ошибка опроса телеметрии: {error.Message}";
         }
         finally
         {
             Interlocked.Exchange(ref polling, 0);
+        }
+    }
+
+    private HardwareSensorService GetHardware()
+    {
+        lock (hardwareGate)
+        {
+            if (disposed)
+                throw new ObjectDisposedException(nameof(SystemTelemetryService));
+            return hardware ??= new HardwareSensorService();
         }
     }
 
@@ -128,8 +151,11 @@ public sealed class SystemTelemetryService : IDisposable
         {
             bytes = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(network => network.OperationalStatus == OperationalStatus.Up &&
-                                  network.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
-                                  network.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
+                                  network.NetworkInterfaceType is NetworkInterfaceType.Ethernet
+                                      or NetworkInterfaceType.FastEthernetT
+                                      or NetworkInterfaceType.GigabitEthernet
+                                      or NetworkInterfaceType.Wireless80211 &&
+                                  !IsVirtualOrTunnelAdapter(network))
                 .Sum(network =>
                 {
                     var statistics = network.GetIPv4Statistics();
@@ -156,6 +182,17 @@ public sealed class SystemTelemetryService : IDisposable
         previousNetworkBytes = bytes;
         previousSample = now;
         hasNetworkBaseline = true;
+    }
+
+    private static bool IsVirtualOrTunnelAdapter(NetworkInterface network)
+    {
+        var identity = $"{network.Name} {network.Description}";
+        string[] excluded =
+        [
+            "virtual", "vmware", "hyper-v", "virtualbox", "vpn", "tap", "tun",
+            "wsl", "docker", "loopback", "wireguard", "tailscale", "zerotier"
+        ];
+        return excluded.Any(term => identity.Contains(term, StringComparison.OrdinalIgnoreCase));
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]
