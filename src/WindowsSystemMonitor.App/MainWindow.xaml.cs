@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _fullscreenWatcher = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _hiddenForFullscreen;
     private bool _telemetryPausedForFullscreen;
+    private bool _displayEventsSubscribed;
     private bool _autoGameProfileActive;
     private string _profileBeforeAutoGame = "Рабочий стол";
     private const int GlobalHotkeyId = 0x4B41;
@@ -98,12 +99,19 @@ public partial class MainWindow : Window
         SizeChanged += (_, _) =>
         {
             ApplyResponsiveLayout();
+            if (_isReady && IsWorkAreaConstraintEnabled())
+                Dispatcher.BeginInvoke(new Action(() => ApplyAdaptiveBounds(initial: false)));
             SaveSettingsIfReady();
         };
         WidgetSurface.MouseEnter += (_, _) => ApplyHoverBehavior(true);
         WidgetSurface.MouseLeave += (_, _) => ApplyHoverBehavior(false);
-        LocationChanged += (_, _) => SaveSettingsIfReady();
-        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        LocationChanged += (_, _) =>
+        {
+            if (_isReady && IsWorkAreaConstraintEnabled())
+                Dispatcher.BeginInvoke(new Action(() => ApplyAdaptiveBounds(initial: false)));
+            SaveSettingsIfReady();
+        };
+        SetDisplayChangeMonitoring(LoadBooleanSetting("display.detect", fallback: true));
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         Closed += (_, _) =>
         {
@@ -113,7 +121,7 @@ public partial class MainWindow : Window
             SetTrayIcon(false);
             ApplyHotkeySetting("Отключены");
             _windowSource?.RemoveHook(WindowMessageHook);
-            SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+            SetDisplayChangeMonitoring(false);
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         };
@@ -186,8 +194,29 @@ public partial class MainWindow : Window
                 cardPadding * densityScale, cardPadding * densityScale);
     }
 
+    private bool IsWorkAreaConstraintEnabled() =>
+        LoadBooleanSetting("layout.workarea", fallback: true) ||
+        LoadBooleanSetting("display.workarea", fallback: true);
+
+    private void SetDisplayChangeMonitoring(bool enabled)
+    {
+        if (enabled && !_displayEventsSubscribed)
+        {
+            SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+            _displayEventsSubscribed = true;
+        }
+        else if (!enabled && _displayEventsSubscribed)
+        {
+            SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+            _displayEventsSubscribed = false;
+        }
+    }
+
     private void ApplyAdaptiveBounds(bool initial)
     {
+        if (!initial && !IsWorkAreaConstraintEnabled())
+            return;
+
         var workArea = MonitorWorkArea.GetFor(this);
         if (workArea.Width <= 0 || workArea.Height <= 0)
             return;
@@ -284,9 +313,15 @@ public partial class MainWindow : Window
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
+        if (!LoadBooleanSetting("display.detect", fallback: true) ||
+            !LoadBooleanSetting("display.reflow", fallback: true))
+            return;
+
         Dispatcher.BeginInvoke(new Action(() =>
         {
             ApplyAdaptiveBounds(initial: false);
+            if (LoadStringSetting("layout.side", "Справа") != "Свободно")
+                ApplyPanelSideAndOffset();
             SaveSettingsIfReady();
         }));
     }
@@ -809,6 +844,22 @@ public partial class MainWindow : Window
         else if (key is "layout.side" or "layout.offset")
         {
             ApplyPanelSideAndOffset();
+        }
+        else if (key == "display.detect" && bool.TryParse(value, out var detectDisplays))
+        {
+            SetDisplayChangeMonitoring(detectDisplays);
+            if (detectDisplays && LoadBooleanSetting("display.reflow", fallback: true))
+                OnDisplaySettingsChanged(this, EventArgs.Empty);
+        }
+        else if (key == "display.reflow" && bool.TryParse(value, out var reflowDisplays))
+        {
+            if (reflowDisplays && LoadBooleanSetting("display.detect", fallback: true))
+                OnDisplaySettingsChanged(this, EventArgs.Empty);
+        }
+        else if (key is "display.workarea" or "layout.workarea")
+        {
+            if (IsWorkAreaConstraintEnabled())
+                ApplyAdaptiveBounds(initial: false);
         }
         else if (key == "layout.resize" && bool.TryParse(value, out var allowResize))
         {
