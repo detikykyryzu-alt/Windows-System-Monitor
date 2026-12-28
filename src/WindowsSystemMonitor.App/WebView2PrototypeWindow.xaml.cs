@@ -1661,10 +1661,9 @@ public partial class WebView2PrototypeWindow : Window
             telemetryPausedForFullscreen = false;
         }
 
-        var configured = settings.GetValueOrDefault("performance.interval", "1000 мс");
-        var normalInterval = int.TryParse(configured.Split(' ')[0], out var parsed)
-            ? Math.Clamp(parsed, 250, 10000)
-            : 1000;
+        // Respect the selected performance budget outside fullscreen too.
+        // ReadPollingInterval resolves economy/balanced/high-frequency/custom modes.
+        var normalInterval = ReadPollingInterval(settings);
         var slowForGames = fullscreen &&
             (!settings.TryGetValue("behavior.games", out var gamesValue) ||
              !bool.TryParse(gamesValue, out var gamesEnabled) || gamesEnabled);
