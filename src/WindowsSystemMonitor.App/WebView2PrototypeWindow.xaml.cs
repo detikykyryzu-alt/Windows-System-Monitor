@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
@@ -29,12 +30,56 @@ public partial class WebView2PrototypeWindow : Window
     private Forms.ContextMenuStrip? trayMenu;
     private readonly DispatcherTimer boundsSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly DispatcherTimer fullscreenWatcher = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer displayWatcher = new() { Interval = TimeSpan.FromSeconds(2) };
+    private string displaySignature = "";
     private bool hiddenForFullscreen;
     private bool hiddenByUser;
     private bool telemetryPausedForFullscreen;
     private static string BoundsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "WindowsSystemMonitor", "webview2-prototype.json");
+
+    private const uint SwpNoZOrder = 0x0004;
+    private const uint SwpNoActivate = 0x0010;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    private sealed class DisplayBoundsProfile
+    {
+        public int Left { get; set; }
+        public int Top { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter,
+        int x, int y, int width, int height, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(NativePoint point, uint flags);
+
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
 
     public WebView2PrototypeWindow()
     {
@@ -47,6 +92,7 @@ public partial class WebView2PrototypeWindow : Window
             SaveWindowBounds();
         };
         fullscreenWatcher.Tick += (_, _) => UpdateFullscreenBehavior();
+        displayWatcher.Tick += (_, _) => RefreshDisplayConfiguration();
         SizeChanged += (_, _) => ScheduleBoundsSave();
         LocationChanged += (_, _) => ScheduleBoundsSave();
     }
@@ -91,6 +137,7 @@ public partial class WebView2PrototypeWindow : Window
             var settings = LoadSettingsHub();
             ApplyInitialPlacement(settings);
             RestoreWindowBounds();
+            displaySignature = GetDisplaySignature();
             if (!settings.TryGetValue("general.tray", out var trayValue) ||
                 !bool.TryParse(trayValue, out var trayEnabled) || trayEnabled)
                 CreateTrayIcon();
@@ -104,6 +151,7 @@ public partial class WebView2PrototypeWindow : Window
             telemetry.SetInterval(TimeSpan.FromMilliseconds(ReadPollingInterval(settings)));
             telemetry.Start();
             fullscreenWatcher.Start();
+            displayWatcher.Start();
             UpdateFullscreenBehavior();
         }
         catch (Exception error)
@@ -192,16 +240,33 @@ public partial class WebView2PrototypeWindow : Window
         try
         {
             if (!File.Exists(BoundsPath))
+            {
+                ApplyDisplayTarget();
                 return;
+            }
+
             using var document = JsonDocument.Parse(File.ReadAllText(BoundsPath));
             var root = document.RootElement;
+            if (root.TryGetProperty("Profiles", out var profilesElement) &&
+                profilesElement.ValueKind == JsonValueKind.Object &&
+                IsPerDisplayProfilesEnabled())
+            {
+                var profiles = JsonSerializer.Deserialize<Dictionary<string, DisplayBoundsProfile>>(
+                    profilesElement.GetRawText());
+                var target = ResolveTargetScreen();
+                if (target is not null && profiles?.TryGetValue(target.DeviceName, out var profile) == true)
+                {
+                    ApplyPhysicalBounds(target, profile);
+                    return;
+                }
+            }
+
             var width = ReadBound(root, "Width", Width);
             var height = ReadBound(root, "Height", Height);
             var left = ReadBound(root, "Left", double.NaN);
             var top = ReadBound(root, "Top", double.NaN);
-            var workArea = SystemParameters.WorkArea;
-            Width = Math.Clamp(width, MinWidth, Math.Max(MinWidth, Math.Min(900, workArea.Width - 16)));
-            Height = Math.Clamp(height, MinHeight, Math.Max(MinHeight, Math.Min(1600, workArea.Height - 16)));
+            Width = Math.Clamp(width, MinWidth, Math.Max(MinWidth, Math.Min(900, SystemParameters.WorkArea.Width - 16)));
+            Height = Math.Clamp(height, MinHeight, Math.Max(MinHeight, Math.Min(1600, SystemParameters.WorkArea.Height - 16)));
             if (double.IsFinite(left) && double.IsFinite(top) &&
                 left >= SystemParameters.VirtualScreenLeft - Width + 80 &&
                 left <= SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 80 &&
@@ -211,10 +276,14 @@ public partial class WebView2PrototypeWindow : Window
                 Left = left;
                 Top = top;
             }
+            else
+            {
+                ApplyDisplayTarget();
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            // A damaged prototype-only geometry file must not prevent startup.
+            ApplyDisplayTarget();
         }
     }
 
@@ -232,20 +301,219 @@ public partial class WebView2PrototypeWindow : Window
         {
             var directory = Path.GetDirectoryName(BoundsPath)!;
             Directory.CreateDirectory(directory);
+            var profiles = ReadDisplayProfiles();
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            var screen = hwnd == IntPtr.Zero ? Forms.Screen.PrimaryScreen : Forms.Screen.FromHandle(hwnd);
+            if (IsPerDisplayProfilesEnabled() && screen is not null &&
+                GetWindowRect(hwnd, out var rect))
+            {
+                profiles[screen.DeviceName] = new DisplayBoundsProfile
+                {
+                    Left = rect.Left,
+                    Top = rect.Top,
+                    Width = rect.Right - rect.Left,
+                    Height = rect.Bottom - rect.Top
+                };
+            }
+
             var temporaryPath = BoundsPath + ".tmp";
             File.WriteAllText(temporaryPath, JsonSerializer.Serialize(new
             {
                 Width,
                 Height,
                 Left,
-                Top
+                Top,
+                ActiveDisplay = screen?.DeviceName ?? "",
+                Profiles = profiles
             }, new JsonSerializerOptions { WriteIndented = true }));
             File.Move(temporaryPath, BoundsPath, true);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
             // The prototype remains usable if optional geometry persistence fails.
         }
+    }
+
+    private Dictionary<string, DisplayBoundsProfile> ReadDisplayProfiles()
+    {
+        try
+        {
+            if (!File.Exists(BoundsPath))
+                return new Dictionary<string, DisplayBoundsProfile>(StringComparer.OrdinalIgnoreCase);
+            using var document = JsonDocument.Parse(File.ReadAllText(BoundsPath));
+            if (!document.RootElement.TryGetProperty("Profiles", out var profiles) ||
+                profiles.ValueKind != JsonValueKind.Object)
+                return new Dictionary<string, DisplayBoundsProfile>(StringComparer.OrdinalIgnoreCase);
+            return JsonSerializer.Deserialize<Dictionary<string, DisplayBoundsProfile>>(profiles.GetRawText())
+                   ?? new Dictionary<string, DisplayBoundsProfile>(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return new Dictionary<string, DisplayBoundsProfile>(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    private bool IsPerDisplayProfilesEnabled()
+    {
+        var settings = LoadSettingsHub();
+        return !settings.TryGetValue("display.profiles", out var value) ||
+               !bool.TryParse(value, out var enabled) || enabled;
+    }
+
+    private Forms.Screen? ResolveTargetScreen()
+    {
+        var screens = Forms.Screen.AllScreens;
+        if (screens.Length == 0)
+            return null;
+
+        var target = LoadSettingsHub().GetValueOrDefault("display.target", "Основной");
+        if (target == "Основной")
+            return screens.FirstOrDefault(screen => screen.Primary) ?? screens[0];
+        if (target == "Текущий")
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            return hwnd == IntPtr.Zero ? Forms.Screen.PrimaryScreen : Forms.Screen.FromHandle(hwnd);
+        }
+        return screens.FirstOrDefault(screen =>
+                   string.Equals(screen.DeviceName, target, StringComparison.OrdinalIgnoreCase))
+               ?? screens.FirstOrDefault(screen => screen.Primary)
+               ?? screens[0];
+    }
+
+    private static (double X, double Y) GetDpiScale(Forms.Screen screen)
+    {
+        try
+        {
+            var point = new NativePoint
+            {
+                X = screen.Bounds.Left + screen.Bounds.Width / 2,
+                Y = screen.Bounds.Top + screen.Bounds.Height / 2
+            };
+            var monitor = MonitorFromPoint(point, 2);
+            if (monitor != IntPtr.Zero &&
+                GetDpiForMonitor(monitor, 0, out var dpiX, out var dpiY) == 0)
+                return (dpiX / 96d, dpiY / 96d);
+        }
+        catch (DllNotFoundException) { }
+        catch (EntryPointNotFoundException) { }
+        return (1, 1);
+    }
+
+    private void SetPhysicalBounds(int left, int top, int width, int height)
+    {
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (hwnd != IntPtr.Zero)
+            SetWindowPos(hwnd, IntPtr.Zero, left, top, width, height,
+                SwpNoZOrder | SwpNoActivate);
+    }
+
+    private void ApplyPhysicalBounds(Forms.Screen screen, DisplayBoundsProfile profile)
+    {
+        var area = screen.WorkingArea;
+        var width = Math.Clamp(profile.Width, 240, Math.Max(240, area.Width - 16));
+        var height = Math.Clamp(profile.Height, 320, Math.Max(320, area.Height - 16));
+        var left = Math.Clamp(profile.Left, area.Left + 8, Math.Max(area.Left + 8, area.Right - width - 8));
+        var top = Math.Clamp(profile.Top, area.Top + 8, Math.Max(area.Top + 8, area.Bottom - height - 8));
+        SetPhysicalBounds(left, top, width, height);
+    }
+
+    private void ApplyDisplayTarget()
+    {
+        var screen = ResolveTargetScreen();
+        if (screen is null)
+            return;
+
+        SaveCurrentDisplayProfileIfEnabled();
+        if (IsPerDisplayProfilesEnabled())
+        {
+            var profiles = ReadDisplayProfiles();
+            if (profiles.TryGetValue(screen.DeviceName, out var saved))
+            {
+                ApplyPhysicalBounds(screen, saved);
+                return;
+            }
+        }
+
+        var area = screen.WorkingArea;
+        var (scaleX, scaleY) = GetDpiScale(screen);
+        var width = Math.Clamp((int)Math.Round(Width * scaleX), 240, Math.Max(240, area.Width - 16));
+        var height = Math.Clamp((int)Math.Round(Height * scaleY), 320, Math.Max(320, area.Height - 16));
+        var settings = LoadSettingsHub();
+        var offsetDip = settings.TryGetValue("layout.offset", out var offsetText) &&
+                        double.TryParse(offsetText, System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out var parsedOffset)
+            ? Math.Clamp(parsedOffset, 0, 120)
+            : 18;
+        var offset = (int)Math.Round(offsetDip * scaleX);
+        var left = settings.GetValueOrDefault("layout.side", "Справа") == "Слева"
+            ? area.Left + offset
+            : settings.GetValueOrDefault("layout.side", "Справа") == "Свободно"
+                ? area.Left + (area.Width - width) / 2
+                : area.Right - width - offset;
+        var top = area.Top + Math.Max(8, (area.Height - height) / 2);
+        SetPhysicalBounds(left, top, width, height);
+    }
+
+    private void SaveCurrentDisplayProfileIfEnabled()
+    {
+        if (!IsPerDisplayProfilesEnabled())
+            return;
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var rect))
+            return;
+        var screen = Forms.Screen.FromHandle(hwnd);
+        var profiles = ReadDisplayProfiles();
+        profiles[screen.DeviceName] = new DisplayBoundsProfile
+        {
+            Left = rect.Left, Top = rect.Top,
+            Width = rect.Right - rect.Left, Height = rect.Bottom - rect.Top
+        };
+        Directory.CreateDirectory(Path.GetDirectoryName(BoundsPath)!);
+        File.WriteAllText(BoundsPath, JsonSerializer.Serialize(new { Profiles = profiles },
+            new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    private string GetDisplaySignature() => string.Join("|", Forms.Screen.AllScreens
+        .OrderBy(screen => screen.DeviceName, StringComparer.OrdinalIgnoreCase)
+        .Select(screen => $"{screen.DeviceName}:{screen.Bounds}:{screen.WorkingArea}:{screen.Primary}"));
+
+    private object[] GetDisplayOptions() => Forms.Screen.AllScreens
+        .OrderByDescending(screen => screen.Primary)
+        .ThenBy(screen => screen.DeviceName, StringComparer.OrdinalIgnoreCase)
+        .Select((screen, index) => (object)new
+        {
+            deviceName = screen.DeviceName,
+            label = $"Экран {index + 1}{(screen.Primary ? " (основной)" : "")} — {screen.Bounds.Width}×{screen.Bounds.Height}",
+            primary = screen.Primary
+        }).ToArray();
+
+    private void RefreshDisplayConfiguration()
+    {
+        var signature = GetDisplaySignature();
+        if (signature == displaySignature)
+            return;
+
+        displaySignature = signature;
+        var settings = LoadSettingsHub();
+        if (settings.TryGetValue("display.detect", out var detectValue) &&
+            bool.TryParse(detectValue, out var detectEnabled) && !detectEnabled)
+        {
+            PublishSamples();
+            return;
+        }
+
+        var target = settings.GetValueOrDefault("display.target", "Основной");
+        if (target is not "Основной" and not "Текущий" &&
+            !Forms.Screen.AllScreens.Any(screen =>
+                string.Equals(screen.DeviceName, target, StringComparison.OrdinalIgnoreCase)))
+        {
+            var primary = Forms.Screen.PrimaryScreen ?? Forms.Screen.AllScreens.FirstOrDefault();
+            if (primary is not null)
+                SaveSettingsHubValue("display.target", primary.DeviceName);
+        }
+
+        ApplyDisplayTarget();
+        PublishSamples();
     }
 
     private static int ReadPollingInterval(IReadOnlyDictionary<string, string> settings)
@@ -384,8 +652,10 @@ public partial class WebView2PrototypeWindow : Window
                 layoutOffset = settings.GetValueOrDefault("layout.offset", "18"),
                 topmost = settings.TryGetValue("behavior.topmost", out var topmostValue) &&
                           bool.TryParse(topmostValue, out var isTopmost) && isTopmost,
-                layoutLock = settings.TryGetValue("layout.lock", out var layoutLockValue) &&
-                             bool.TryParse(layoutLockValue, out var isLayoutLocked) && isLayoutLocked,
+                layoutLock = (settings.TryGetValue("layout.lock", out var layoutLockValue) &&
+                              bool.TryParse(layoutLockValue, out var isLayoutLocked) && isLayoutLocked) ||
+                             (settings.TryGetValue("behavior.lockDrag", out var behaviorLockValue) &&
+                              bool.TryParse(behaviorLockValue, out var isBehaviorLocked) && isBehaviorLocked),
                 layoutResize = !settings.TryGetValue("layout.resize", out var layoutResizeValue) ||
                                !bool.TryParse(layoutResizeValue, out var isLayoutResizeEnabled) || isLayoutResizeEnabled,
                 hideFullscreen = !settings.TryGetValue("behavior.fullscreen", out var hideFullscreenValue) ||
@@ -394,6 +664,11 @@ public partial class WebView2PrototypeWindow : Window
                                   bool.TryParse(pauseFullscreenValue, out var isPauseFullscreenEnabled) && isPauseFullscreenEnabled,
                 slowGames = !settings.TryGetValue("behavior.games", out var slowGamesValue) ||
                             !bool.TryParse(slowGamesValue, out var isSlowGamesEnabled) || isSlowGamesEnabled,
+                displayTarget = settings.GetValueOrDefault("display.target", "Основной"),
+                displayProfiles = !settings.TryGetValue("display.profiles", out var displayProfilesValue) ||
+                                  !bool.TryParse(displayProfilesValue, out var isDisplayProfilesEnabled) || isDisplayProfilesEnabled,
+                displayDetect = !settings.TryGetValue("display.detect", out var displayDetectValue) ||
+                                !bool.TryParse(displayDetectValue, out var isDisplayDetectEnabled) || isDisplayDetectEnabled,
                 showUnavailable = !settings.TryGetValue("sensors.unavailable", out var unavailableValue) ||
                                   !bool.TryParse(unavailableValue, out var showUnavailableValue) || showUnavailableValue,
                 historyPeriodSeconds = settings.GetValueOrDefault("cards.period", "60 секунд") switch
@@ -411,6 +686,7 @@ public partial class WebView2PrototypeWindow : Window
                     _ => 1000
                 }
             },
+            displays = GetDisplayOptions(),
             updatedAt = DateTimeOffset.Now
         }));
     }
@@ -563,6 +839,7 @@ public partial class WebView2PrototypeWindow : Window
                     else if (key == "layout.lock" && bool.TryParse(value, out var layoutLocked))
                     {
                         SaveSettingsHubValue(key, layoutLocked.ToString());
+                        SaveSettingsHubValue("behavior.lockDrag", layoutLocked.ToString());
                         dragLocked = layoutLocked;
                         PublishSamples();
                     }
@@ -577,6 +854,26 @@ public partial class WebView2PrototypeWindow : Window
                     {
                         SaveSettingsHubValue(key, behaviorEnabled.ToString());
                         UpdateFullscreenBehavior();
+                        PublishSamples();
+                    }
+                    else if (key == "display.target" && !string.IsNullOrWhiteSpace(value) &&
+                             (value is "Основной" or "Текущий" ||
+                              Forms.Screen.AllScreens.Any(screen => screen.DeviceName == value)))
+                    {
+                        SaveCurrentDisplayProfileIfEnabled();
+                        SaveSettingsHubValue(key, value);
+                        ApplyDisplayTarget();
+                        PublishSamples();
+                    }
+                    else if (key == "display.profiles" && bool.TryParse(value, out var profilesEnabled))
+                    {
+                        SaveSettingsHubValue(key, profilesEnabled.ToString());
+                        if (profilesEnabled) SaveWindowBounds();
+                        PublishSamples();
+                    }
+                    else if (key == "display.detect" && bool.TryParse(value, out var detectEnabled))
+                    {
+                        SaveSettingsHubValue(key, detectEnabled.ToString());
                         PublishSamples();
                     }
                     break;
@@ -678,6 +975,7 @@ public partial class WebView2PrototypeWindow : Window
     {
         boundsSaveTimer.Stop();
         fullscreenWatcher.Stop();
+        displayWatcher.Stop();
         SaveWindowBounds();
         if (trayIcon is not null)
         {
