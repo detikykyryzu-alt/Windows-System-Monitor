@@ -1,18 +1,26 @@
+using System.Security.Cryptography;
+using System.Text;
 using LibreHardwareMonitor.Hardware;
 
 namespace WindowsSystemMonitor.App;
 
 /// <summary>
-/// Optional hardware telemetry adapter. A missing driver or unsupported sensor
-/// never produces fabricated readings; unavailable metrics simply remain absent.
+/// Enumerates every sensor exposed by LibreHardwareMonitor. No values are
+/// synthesized; sensors without a current reading remain in the catalog.
 /// </summary>
 public sealed class HardwareSensorService : IDisposable
 {
     private readonly Computer computer;
-    private bool opened;
     private readonly object sync = new();
+    private bool opened;
+    private List<HardwareSensorDescriptor> sensorCatalog = [];
 
     public string Status { get; private set; } = "Аппаратные датчики не инициализированы";
+
+    public IReadOnlyList<HardwareSensorDescriptor> SensorCatalog
+    {
+        get { lock (sync) return sensorCatalog.ToArray(); }
+    }
 
     public HardwareSensorService()
     {
@@ -24,16 +32,16 @@ public sealed class HardwareSensorService : IDisposable
             IsMotherboardEnabled = true,
             IsControllerEnabled = true,
             IsStorageEnabled = true,
-            IsNetworkEnabled = false,
-            IsBatteryEnabled = false,
-            IsPsuEnabled = false
+            IsNetworkEnabled = true,
+            IsBatteryEnabled = true,
+            IsPsuEnabled = true
         };
 
         try
         {
             computer.Open();
             opened = true;
-            Status = "LibreHardwareMonitor";
+            Status = "LibreHardwareMonitor: подключён";
         }
         catch (Exception error)
         {
@@ -53,6 +61,8 @@ public sealed class HardwareSensorService : IDisposable
             return new Dictionary<string, MetricSample>();
 
         var samples = new Dictionary<string, MetricSample>(StringComparer.Ordinal);
+        var discovered = new Dictionary<string, HardwareSensorDescriptor>(StringComparer.Ordinal);
+
         try
         {
             computer.Accept(new UpdateVisitor());
@@ -66,18 +76,32 @@ public sealed class HardwareSensorService : IDisposable
 
             VisitHardware(computer.Hardware, hardware =>
             {
-                var type = hardware.HardwareType.ToString();
-                var isCpu = type.Equals("Cpu", StringComparison.OrdinalIgnoreCase);
-                var isGpu = type.StartsWith("Gpu", StringComparison.OrdinalIgnoreCase);
-                var isStorage = type.Equals("Storage", StringComparison.OrdinalIgnoreCase);
+                var hardwareType = hardware.HardwareType.ToString();
+                var category = GetCategory(hardwareType);
+                var isCpu = hardwareType.Equals("Cpu", StringComparison.OrdinalIgnoreCase);
+                var isGpu = hardwareType.StartsWith("Gpu", StringComparison.OrdinalIgnoreCase);
+                var isStorage = hardwareType.Equals("Storage", StringComparison.OrdinalIgnoreCase);
 
                 foreach (var sensor in hardware.Sensors)
                 {
+                    var sensorType = sensor.SensorType.ToString();
+                    var id = CreateStableId(hardware.Identifier.ToString(), sensor.Identifier.ToString());
+                    var descriptor = new HardwareSensorDescriptor(
+                        id,
+                        $"{hardware.Name} • {sensor.Name}",
+                        hardware.Name,
+                        category,
+                        GetUnit(sensorType),
+                        sensorType);
+                    discovered[id] = descriptor;
+
                     if (sensor.Value is not float value || !float.IsFinite(value))
                         continue;
 
-                    var sensorType = sensor.SensorType.ToString();
-                    var sensorName = sensor.Name;
+                    samples[id] = new MetricSample(
+                        value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                        descriptor.Unit,
+                        $"{hardware.Name} • {sensorType}");
 
                     if (isCpu && sensorType == "Temperature")
                         cpuTemperatures.Add(value);
@@ -86,20 +110,26 @@ public sealed class HardwareSensorService : IDisposable
                     else if (isGpu && sensorType == "Temperature")
                         gpuTemperatures.Add(value);
                     else if (isGpu && sensorType == "Load" &&
-                             (sensorName.Contains("core", StringComparison.OrdinalIgnoreCase) ||
-                              sensorName.Contains("gpu", StringComparison.OrdinalIgnoreCase) ||
-                              sensorName.Contains("D3D", StringComparison.OrdinalIgnoreCase)))
+                             (sensor.Name.Contains("core", StringComparison.OrdinalIgnoreCase) ||
+                              sensor.Name.Contains("gpu", StringComparison.OrdinalIgnoreCase) ||
+                              sensor.Name.Contains("D3D", StringComparison.OrdinalIgnoreCase)))
                         gpuLoads.Add(value);
-                    else if (isGpu && sensorName.Contains("memory", StringComparison.OrdinalIgnoreCase) &&
+                    else if (isGpu && sensor.Name.Contains("memory", StringComparison.OrdinalIgnoreCase) &&
                              (sensorType == "Data" || sensorType == "SmallData"))
-                        gpuMemoryGb.Add(sensorType == "SmallData" ? value / 1024f : value);
-                    else if (isStorage && sensorType == "Temperature")
-                        storageTemperatures.Add(value);
+                        gpuMemoryGb.Add(sensorType == "SmallData" ? value : value / 1_073_741_824f);
 
+                    if (isStorage && sensorType == "Temperature")
+                        storageTemperatures.Add(value);
                     if (sensorType == "Fan" && value > 0)
                         fanSpeeds.Add(value);
                 }
             });
+
+            sensorCatalog = discovered.Values
+                .OrderBy(sensor => sensor.Category, StringComparer.CurrentCulture)
+                .ThenBy(sensor => sensor.HardwareName, StringComparer.CurrentCulture)
+                .ThenBy(sensor => sensor.DisplayName, StringComparer.CurrentCulture)
+                .ToList();
 
             AddMaximum(samples, "cpu.temperature", cpuTemperatures, "°C", "LibreHardwareMonitor");
             AddMaximum(samples, "cpu.frequency", cpuClocks, "МГц", "LibreHardwareMonitor");
@@ -107,11 +137,8 @@ public sealed class HardwareSensorService : IDisposable
             AddMaximum(samples, "gpu.load", gpuLoads, "%", "LibreHardwareMonitor");
             AddMaximum(samples, "storage.temperature", storageTemperatures, "°C", "LibreHardwareMonitor");
             AddMaximum(samples, "cooling.fan-speed", fanSpeeds, "об/мин", "LibreHardwareMonitor");
-
-            // LHM exposes GPU memory sensor values using its Data/SmallData
-            // units. Keep the native numeric value only when a matching sensor
-            // is present; the device-specific interpretation is validated later.
             AddMaximum(samples, "gpu.memory", gpuMemoryGb, "ГБ", "LibreHardwareMonitor");
+            Status = $"LibreHardwareMonitor: обнаружено датчиков — {sensorCatalog.Count}";
         }
         catch (Exception error)
         {
@@ -120,6 +147,49 @@ public sealed class HardwareSensorService : IDisposable
 
         return samples;
     }
+
+    private static string CreateStableId(string hardwareId, string sensorId)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{hardwareId}/{sensorId}"));
+        return "lhm." + Convert.ToHexString(hash.AsSpan(0, 12)).ToLowerInvariant();
+    }
+
+    private static string GetCategory(string hardwareType) => hardwareType.ToLowerInvariant() switch
+    {
+        "cpu" => "Процессор",
+        var value when value.StartsWith("gpu", StringComparison.Ordinal) => "Видеокарта",
+        "memory" => "Память",
+        "storage" => "Накопитель",
+        "motherboard" => "Материнская плата",
+        "controller" => "Контроллер",
+        "network" => "Сеть",
+        "battery" => "Батарея",
+        "psu" => "Блок питания",
+        _ => "Оборудование"
+    };
+
+    private static string GetUnit(string sensorType) => sensorType switch
+    {
+        "Voltage" => "В",
+        "Current" => "А",
+        "Power" => "Вт",
+        "Clock" => "МГц",
+        "Frequency" => "Гц",
+        "Temperature" => "°C",
+        "Load" or "Control" or "Level" or "Humidity" => "%",
+        "Fan" => "об/мин",
+        "Flow" => "л/ч",
+        "Factor" => "×",
+        "Data" => "Б",
+        "SmallData" => "ГБ",
+        "Throughput" => "Б/с",
+        "TimeSpan" => "с",
+        "Timing" => "нс",
+        "Energy" => "мВт·ч",
+        "Noise" => "дБА",
+        "Conductivity" => "мкСм/см",
+        _ => ""
+    };
 
     private static void VisitHardware(IEnumerable<IHardware> hardwareItems, Action<IHardware> visit)
     {
@@ -138,10 +208,8 @@ public sealed class HardwareSensorService : IDisposable
         string source)
     {
         var available = values.Where(value => float.IsFinite(value)).ToArray();
-        if (available.Length == 0)
-            return;
-
-        samples[id] = new MetricSample(available.Max().ToString("0.0"), unit, source);
+        if (available.Length > 0)
+            samples[id] = new MetricSample(available.Max().ToString("0.0"), unit, source);
     }
 
     public void Dispose()
@@ -150,9 +218,8 @@ public sealed class HardwareSensorService : IDisposable
         {
             if (!opened)
                 return;
-
             try { computer.Close(); }
-            catch { /* Shutdown must not prevent the application from closing. */ }
+            catch (Exception error) { Status = $"Ошибка закрытия аппаратного источника: {error.Message}"; }
             opened = false;
         }
     }
@@ -160,14 +227,12 @@ public sealed class HardwareSensorService : IDisposable
     private sealed class UpdateVisitor : IVisitor
     {
         public void VisitComputer(IComputer computer) => computer.Traverse(this);
-
         public void VisitHardware(IHardware hardware)
         {
             hardware.Update();
             foreach (var subHardware in hardware.SubHardware)
                 subHardware.Accept(this);
         }
-
         public void VisitSensor(ISensor sensor) { }
         public void VisitParameter(IParameter parameter) { }
     }
