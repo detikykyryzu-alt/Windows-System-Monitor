@@ -35,6 +35,33 @@ internal static class MonitorWorkArea
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
+
+    public static bool IsForegroundFullscreen(Window window)
+    {
+        var foreground = GetForegroundWindow();
+        if (foreground == IntPtr.Zero || foreground == new WindowInteropHelper(window).Handle)
+            return false;
+
+        var monitor = MonitorFromWindow(foreground, MonitorDefaultToNearest);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info) ||
+            !GetWindowRect(foreground, out var bounds))
+            return false;
+
+        const int tolerance = 2;
+        return Math.Abs(bounds.Left - info.Monitor.Left) <= tolerance &&
+               Math.Abs(bounds.Top - info.Monitor.Top) <= tolerance &&
+               Math.Abs(bounds.Right - info.Monitor.Right) <= tolerance &&
+               Math.Abs(bounds.Bottom - info.Monitor.Bottom) <= tolerance;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
+
     public static Rect GetFor(Window window)
     {
         try
