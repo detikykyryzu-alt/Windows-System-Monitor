@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="Windows System Monitor"
+        FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType"
         Width="340" Height="760" MinWidth="280" MinHeight="420"
         WindowStyle="None" ResizeMode="CanResize"
         ShowInTaskbar="False" ShowActivated="True"
@@ -34,7 +35,7 @@
                     <ColumnDefinition Width="36"/>
                 </Grid.ColumnDefinitions>
                 <Button x:Name="SettingsButton" Grid.Column="1" HorizontalAlignment="Right"
-                        Content="⚙" FontSize="19" Width="32" Height="32" Padding="0"
+                        Content="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="16" Width="32" Height="32" Padding="0"
                         Background="#2634485E" Foreground="#DCE6F4"
                         BorderBrush="#40536A88" BorderThickness="1"
                         ToolTip="Настройки"
@@ -66,28 +67,29 @@
                                             <RowDefinition Height="Auto"/>
                                         </Grid.RowDefinitions>
                                         <StackPanel Grid.Row="0">
-                                        <TextBlock Text="{Binding Name}" FontSize="13"
+                                        <TextBlock Tag="MetricName" Text="{Binding Name}" FontSize="13"
                                                    FontWeight="SemiBold"
                                                    TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding Category}"
+                                        <TextBlock Tag="MetricCategory" Text="{Binding Category}"
                                                    Foreground="{StaticResource SecondaryText}"
                                                    FontSize="10" Margin="0,3,0,0"/>
-                                        <TextBlock Text="{Binding State}"
+                                        <TextBlock Tag="MetricState" Text="{Binding State}"
                                                    Foreground="#C6A96A" FontSize="9"
                                                    TextWrapping="Wrap" Margin="0,6,0,0"/>
                                         </StackPanel>
                                         <Polyline Grid.Row="1" Points="{Binding TrendPoints}"
                                                   Stroke="#718DD8" StrokeThickness="1.6"
                                                   StrokeLineJoin="Round" Stretch="Fill"
-                                                  Width="100" Height="18"
-                                                  HorizontalAlignment="Left"
+                                                  MinWidth="24" Height="18"
+                                                  HorizontalAlignment="Stretch"
+                                                  VerticalAlignment="Center"
                                                   Margin="0,5,0,0"/>
                                     </Grid>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
-                                        <TextBlock Text="{Binding Value}" Foreground="#E5ECF8"
+                                        <TextBlock Tag="MetricValue" Text="{Binding Value}" Foreground="#E5ECF8"
                                                    FontSize="16" FontWeight="SemiBold"
                                                    HorizontalAlignment="Right"/>
-                                        <TextBlock Text="{Binding Unit}" Foreground="#B7C5D9"
+                                        <TextBlock Tag="MetricUnit" Text="{Binding Unit}" Foreground="#B7C5D9"
                                                    FontSize="10" HorizontalAlignment="Right"/>
                                     </StackPanel>
                                 </Grid>
