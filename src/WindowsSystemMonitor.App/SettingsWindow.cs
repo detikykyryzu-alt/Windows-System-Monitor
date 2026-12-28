@@ -34,9 +34,7 @@ public sealed class SettingsWindow : Window
         "display.workarea", "display.portrait", "display.reflow",
         "performance.perSensor", "performance.graph", "performance.hidden",
         "performance.fullscreen", "performance.budget",
-        "profiles.reset",
-        "diagnostics.providers", "diagnostics.hardware", "diagnostics.sensors",
-        "diagnostics.errors", "diagnostics.log", "diagnostics.approval"
+        "diagnostics.log", "diagnostics.approval"
     };
     private readonly Section[] sections;
 
@@ -72,7 +70,8 @@ public sealed class SettingsWindow : Window
         page.Children.Clear(); var s=sections[index];
         page.Children.Add(new TextBlock{Text=s.Name,FontSize=25,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,6)});
         page.Children.Add(new TextBlock{Text=s.Description,Foreground=Brush("#A5ABC0"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,18)});
-        if (index == 3)
+        if (index == 3 && (!values.TryGetValue("sensors.search", out var searchSetting) ||
+            !bool.TryParse(searchSetting, out var searchEnabled) || searchEnabled))
         {
             var search = new TextBox { Height = 34, Padding = new Thickness(9), Margin = new Thickness(0,0,0,14),
                 ToolTip = "Поиск датчика по названию или категории" };
@@ -187,7 +186,8 @@ public sealed class SettingsWindow : Window
             var refreshed = Load();
             values.Clear();
             foreach (var pair in refreshed) values[pair.Key] = pair.Value;
-            if (item.Key == "profiles.active" || item.Key.StartsWith("sensors.visible.", StringComparison.Ordinal))
+            if (item.Key is "profiles.active" or "sensors.search" ||
+                item.Key.StartsWith("sensors.visible.", StringComparison.Ordinal))
                 Show(currentSection);
         }
         catch(IOException){status.Text="Не удалось сохранить настройки: ошибка файла.";}
