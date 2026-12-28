@@ -258,9 +258,9 @@
     const aboveThreshold = displaySettings.thresholdsEnabled && displaySettings.showThresholds &&
       Number.isFinite(numericValue) && Number.isFinite(highThreshold) && numericValue > highThreshold;
     const thresholdWarning = belowThreshold
-      ? "⚠ Ниже " + lowThreshold + (display.unit ? " " + display.unit : "")
+      ? "⚠ Ниже " + lowThreshold + (metric.unit ? " " + metric.unit : "")
       : aboveThreshold
-        ? "⚠ Выше " + highThreshold + (display.unit ? " " + display.unit : "")
+        ? "⚠ Выше " + highThreshold + (metric.unit ? " " + metric.unit : "")
         : "";
     target.state.textContent = thresholdWarning || metric.state ||
       (metric.available ? "Датчик доступен" : "Нет актуального показания");
