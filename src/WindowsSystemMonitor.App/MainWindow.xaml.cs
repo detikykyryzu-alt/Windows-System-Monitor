@@ -315,49 +315,74 @@ public partial class MainWindow : Window
 
         try
         {
-            var sensors = _telemetry?.SensorCatalog.Select(sensor => new
-            {
-                sensor.Id,
-                sensor.DisplayName,
-                sensor.HardwareName,
-                sensor.Category,
-                sensor.Unit,
-                sensor.SensorType
-            }).ToArray() ?? [];
+            var settings = LoadSettingsHubSnapshot();
+            bool Enabled(string key, bool fallback = true) =>
+                !settings.TryGetValue(key, out var value) || !bool.TryParse(value, out var enabled)
+                    ? fallback : enabled;
 
-            var report = new
+            var report = new Dictionary<string, object?>
             {
-                GeneratedAt = DateTimeOffset.Now,
-                Application = new
+                ["GeneratedAt"] = DateTimeOffset.Now,
+                ["Application"] = new
                 {
                     Name = "Windows System Monitor",
                     Version = typeof(MainWindow).Assembly.GetName().Version?.ToString() ?? "unknown"
                 },
-                OperatingSystem = Environment.OSVersion.VersionString,
-                Runtime = Environment.Version.ToString(),
-                Architecture = new
+                ["OperatingSystem"] = Environment.OSVersion.VersionString,
+                ["Runtime"] = Environment.Version.ToString(),
+                ["Architecture"] = new
                 {
                     OS = RuntimeInformation.OSArchitecture.ToString(),
                     Process = RuntimeInformation.ProcessArchitecture.ToString()
                 },
-                Widget = new
+                ["Widget"] = new
                 {
-                    Width,
-                    Height,
-                    Left,
-                    Top,
-                    Topmost,
+                    Width, Height, Left, Top, Topmost,
                     ResizeMode = ResizeMode.ToString(),
                     WorkArea = MonitorWorkArea.GetFor(this)
                 },
-                Telemetry = new
-                {
-                    LastError = _telemetry?.LastError,
-                    DiscoveredSensorCount = sensors.Length,
-                    Sensors = sensors
-                },
-                Settings = LoadSettingsHubSnapshot()
+                ["Settings"] = settings
             };
+
+            var sensors = _telemetry?.SensorCatalog ?? Array.Empty<HardwareSensorDescriptor>();
+            if (Enabled("diagnostics.providers"))
+            {
+                report["Providers"] = new
+                {
+                    Hardware = _telemetry?.HardwareProviderStatus ?? "Телеметрия не запущена",
+                    System = "Windows API"
+                };
+            }
+            if (Enabled("diagnostics.hardware"))
+            {
+                report["Hardware"] = sensors
+                    .Select(sensor => sensor.HardwareName)
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+                    .ToArray();
+            }
+            if (Enabled("diagnostics.sensors"))
+            {
+                report["Sensors"] = sensors.Select(sensor => new
+                {
+                    sensor.Id,
+                    sensor.DisplayName,
+                    sensor.HardwareName,
+                    sensor.Category,
+                    sensor.Unit,
+                    sensor.SensorType
+                }).ToArray();
+                report["DiscoveredSensorCount"] = sensors.Count;
+            }
+            if (Enabled("diagnostics.errors"))
+            {
+                report["Errors"] = new
+                {
+                    Telemetry = _telemetry?.LastError,
+                    HardwareProvider = _telemetry?.HardwareProviderStatus
+                };
+            }
 
             File.WriteAllText(dialog.FileName,
                 JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
@@ -925,9 +950,13 @@ public partial class MainWindow : Window
 
         if (action == "profiles.resetNow")
         {
-            var confirm = MessageBox.Show(this, "Сбросить настройки и расположение виджета к значениям по умолчанию?",
-                "Сброс настроек", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-            if (confirm != MessageBoxResult.Yes) return;
+            if (LoadBooleanSetting("general.resetConfirm", fallback: true) ||
+                LoadBooleanSetting("profiles.reset", fallback: true))
+            {
+                var confirm = MessageBox.Show(this, "Сбросить настройки и расположение виджета к значениям по умолчанию?",
+                    "Сброс настроек", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (confirm != MessageBoxResult.Yes) return;
+            }
             try
             {
                 if (File.Exists(SettingsHubPath)) File.Delete(SettingsHubPath);
