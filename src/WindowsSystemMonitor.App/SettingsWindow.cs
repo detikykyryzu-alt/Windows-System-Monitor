@@ -196,7 +196,7 @@ public sealed class SettingsWindow : Window
             Check("layout.resize","Изменять размер за края","true","Перетаскивание краёв и углов."),
             Check("layout.workarea","Удерживать в рабочей области","true","Учитывать панель задач.")]),
         new("Показатели и датчики","Каталог сенсоров, поиск, источники и пороги.",[
-            Choice("sensors.source","Источник датчиков","Автоматически","Выбор доступного провайдера.","Автоматически","HWiNFO Shared Memory","LibreHardwareMonitor","Windows API"),
+            Choice("sensors.source","Источник датчиков","LibreHardwareMonitor","Основной аппаратный источник — LibreHardwareMonitor; Windows API используется для системных счётчиков.","LibreHardwareMonitor","Windows API"),
             Check("sensors.unavailable","Показывать недоступные датчики","true","Показывать причину отсутствия."),
             Check("sensors.search","Поиск по названию и категории","true","Фильтр каталога."),
             Check("sensors.units","Настройка единиц и точности","true","Единицы измерения и формат."),
