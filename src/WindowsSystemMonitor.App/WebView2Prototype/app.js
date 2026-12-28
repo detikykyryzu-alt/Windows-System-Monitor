@@ -374,7 +374,7 @@
     displaySettings.theme = settings.theme || "Тёмная";
     displaySettings.accent = settings.accent || "Сине-фиолетовый";
     displaySettings.material = settings.material || "Полупрозрачный";
-    displaySettings.radius = Number(settings.radius) || 10;
+    displaySettings.radius = Number(settings.radius ?? 10);
     displaySettings.border = Number(settings.border ?? 45);
     displaySettings.font = settings.font || "Средний";
     displaySettings.icons = settings.icons || "Средний";
