@@ -199,6 +199,8 @@
     name.hidden = !displaySettings.showTitle;
     unit.hidden = !displaySettings.showUnit;
     chart.hidden = !displaySettings.showGraph;
+    card.classList.toggle("no-icon", !displaySettings.showIcon);
+    card.classList.toggle("no-chart", !displaySettings.showGraph);
     card.append(icon, info, chart);
     card.addEventListener("dragstart", onDragStart);
     card.addEventListener("dragover", onDragOver);
