@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Системный монитор — WebView2</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="widget" id="widget">
+    <header class="topbar">
+      <span class="live-indicator" aria-label="Мониторинг активен"></span>
+      <span class="topbar-spacer"></span>
+      <button class="settings-button" id="settingsButton" type="button" title="Настройки" aria-label="Настройки">⚙</button>
+    </header>
+
+    <section class="settings-panel" id="settingsPanel" hidden>
+      <div class="settings-heading">Внешний вид прототипа</div>
+      <label class="setting-row">
+        <span>Прозрачность панели</span>
+        <input id="panelOpacity" type="range" min="35" max="96" value="82">
+      </label>
+      <label class="setting-row">
+        <span>Прозрачность карточек</span>
+        <input id="cardOpacity" type="range" min="25" max="95" value="62">
+      </label>
+      <label class="setting-row">
+        <span>Расстояние между карточками</span>
+        <input id="cardGap" type="range" min="2" max="16" value="7">
+      </label>
+      <p class="settings-note">Это временные настройки визуального прототипа.</p>
+    </section>
+
+    <main class="metrics" id="metrics" aria-live="polite"></main>
+    <footer class="footer">
+      <span class="footer-dot"></span>
+      <span id="statusText">Ожидание данных телеметрии</span>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
