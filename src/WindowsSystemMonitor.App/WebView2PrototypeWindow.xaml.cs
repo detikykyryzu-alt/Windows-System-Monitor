@@ -891,6 +891,11 @@ public partial class WebView2PrototypeWindow : Window
                     else if (key == "display.detect" && bool.TryParse(value, out var detectEnabled))
                     {
                         SaveSettingsHubValue(key, detectEnabled.ToString());
+                        if (detectEnabled)
+                        {
+                            displaySignature = GetDisplaySignature();
+                            ApplyDisplayTarget();
+                        }
                         PublishSamples();
                     }
                     break;
