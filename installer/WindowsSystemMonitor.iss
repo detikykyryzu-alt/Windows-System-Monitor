@@ -39,5 +39,8 @@ Source: "..\publish\win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesu
 Name: "{group}\Windows System Monitor"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\Windows System Monitor"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
+[UninstallRun]
+Filename: "{sys}\reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v ""WindowsSystemMonitor"" /f"; Flags: runhidden; RunOnceId: "RemoveWindowsSystemMonitorStartup"
+
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Запустить Windows System Monitor"; Flags: postinstall nowait skipifsilent
