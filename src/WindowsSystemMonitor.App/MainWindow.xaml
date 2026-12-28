@@ -51,7 +51,7 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="76"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding IconGlyph}" FontFamily="Segoe UI Symbol"
+                                    <TextBlock Grid.Column="0" Tag="MetricIcon" Text="{Binding IconGlyph}" FontFamily="Segoe UI Symbol"
                                                Foreground="{Binding IconBrush}" FontSize="20" VerticalAlignment="Center"
                                                HorizontalAlignment="Center"/>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="5,0,4,0">
