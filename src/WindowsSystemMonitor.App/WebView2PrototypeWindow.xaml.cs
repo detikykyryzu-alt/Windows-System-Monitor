@@ -66,7 +66,7 @@ public partial class WebView2PrototypeWindow : Window
             telemetry.SetHardwareEnabled(hardwareEnabled);
             telemetry.SamplesUpdated += Telemetry_SamplesUpdated;
             telemetry.ErrorOccurred += Telemetry_ErrorOccurred;
-            telemetry.SetInterval(ReadPollingInterval(settings));
+            telemetry.SetInterval(TimeSpan.FromMilliseconds(ReadPollingInterval(settings)));
             telemetry.Start();
         }
         catch (Exception error)
