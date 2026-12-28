@@ -12,7 +12,8 @@ public sealed class DefaultSensorCatalogTests
 
         Assert.Equal(10, catalog.Count);
         Assert.Equal(
-        [
+        new[]
+        {
             "cpu.temperature",
             "cpu.load",
             "gpu.temperature",
@@ -23,7 +24,7 @@ public sealed class DefaultSensorCatalogTests
             "storage.temperature",
             "network.throughput",
             "cooling.fan-speed"
-        ], catalog.OrderBy(sensor => sensor.DefaultOrder).Select(sensor => sensor.Id));
+        }, catalog.OrderBy(sensor => sensor.DefaultOrder).Select(sensor => sensor.Id));
     }
 
     [Fact]
