@@ -89,6 +89,19 @@ body {
 .settings-heading { margin: 2px 0 9px; font-size: 12px; font-weight: 650; }
 .setting-row { display: grid; grid-template-columns: 1fr 112px; align-items: center; gap: 8px; margin: 9px 0; color: #dce5f7; font-size: 11px; }
 .setting-row input { width: 100%; accent-color: #9d8cff; }
+.setting-row.setting-choice select {
+  width: 112px;
+  min-height: 27px;
+  padding: 4px 6px;
+  border: 1px solid rgba(173, 193, 228, .19);
+  border-radius: 6px;
+  color: #e8efff;
+  background: rgba(7, 13, 25, .68);
+  font: inherit;
+  font-size: 10px;
+}
+.setting-row.setting-check { grid-template-columns: 1fr 18px; }
+.setting-row.setting-check input { width: 15px; height: 15px; }
 .settings-note { margin: 10px 0 1px; color: var(--muted); font-size: 9px; line-height: 1.4; }
 .catalog-search, .catalog-category {
   width: 100%;
@@ -159,6 +172,8 @@ body {
 .metric-chart .chart-glow { stroke-width: 5; opacity: .12; filter: blur(2px); }
 .metric-card.unavailable .metric-value { color: #8995aa; }
 .metric-card.unavailable .metric-icon { opacity: .58; }
+.metric-card.format-number .metric-chart { display: none; }
+.metric-card.format-graph .metric-reading { display: none; }
 .footer { display: flex; align-items: center; gap: 7px; padding: 10px 3px 2px; color: #8292aa; font-size: 9px; line-height: 1.4; }
 .footer-dot { width: 5px; height: 5px; background: #8d9bb0; box-shadow: none; }
 .footer.error .footer-dot { background: #ed8c91; box-shadow: 0 0 8px rgba(237,140,145,.6); }
