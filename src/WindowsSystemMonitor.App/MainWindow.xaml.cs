@@ -177,6 +177,7 @@ public partial class MainWindow : Window
             spacing: LoadNumericSetting("layout.spacing", 8),
             minHeight: LoadNumericSetting("layout.height", 92));
         ApplyTheme(LoadStringSetting("appearance.theme", "Тёмная"), LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
+        ApplyCardContentSettings();
         var borderAlpha = (byte)Math.Clamp(LoadNumericSetting("appearance.border", 45) * 2.2, 0, 220);
         WidgetSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(borderAlpha, 84, 100, 130));
         ApplyPanelSideAndOffset();
@@ -370,6 +371,10 @@ public partial class MainWindow : Window
         else if (key is "appearance.font" or "appearance.icons")
         {
             ApplyResponsiveLayout();
+        }
+        else if (key is "cards.icon" or "cards.title" or "cards.unit" or "cards.graph")
+        {
+            ApplyCardContentSettings();
         }
         else if (key == "appearance.radius" && double.TryParse(value, out var radius))
         {
@@ -674,20 +679,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private static bool LoadBooleanSetting(string key)
+    private static bool LoadBooleanSetting(string key) => LoadBooleanSetting(key, fallback: false);
+
+    private static bool LoadBooleanSetting(string key, bool fallback)
     {
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "WindowsSystemMonitor", "settings-hub.json");
         try
         {
-            if (!File.Exists(path)) return false;
+            if (!File.Exists(path)) return fallback;
             var values = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path));
             return values is not null && values.TryGetValue(key, out var value) &&
-                   bool.TryParse(value, out var result) && result;
+                   bool.TryParse(value, out var result) ? result : fallback;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            return false;
+            return fallback;
         }
     }
 
@@ -764,6 +771,28 @@ public partial class MainWindow : Window
         {
             return false;
         }
+    }
+
+
+    private void ApplyCardContentSettings()
+    {
+        var showIcons = LoadBooleanSetting("cards.icon", fallback: true);
+        var showTitles = LoadBooleanSetting("cards.title", fallback: true);
+        var showUnits = LoadBooleanSetting("cards.unit", fallback: true);
+        var showGraphs = LoadBooleanSetting("cards.graph", fallback: true);
+
+        foreach (var text in FindVisualChildren<TextBlock>(MetricsList))
+        {
+            if (text.Tag as string == "MetricIcon")
+                text.Visibility = showIcons ? Visibility.Visible : Visibility.Collapsed;
+            else if (text.Tag as string == "MetricName")
+                text.Visibility = showTitles ? Visibility.Visible : Visibility.Collapsed;
+            else if (text.Tag as string == "MetricUnit")
+                text.Visibility = showUnits ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        foreach (var chart in FindVisualChildren<Polyline>(MetricsList))
+            chart.Visibility = showGraphs ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ApplyCardStyle(double? cornerRadius = null, double? spacing = null, double? minHeight = null)
