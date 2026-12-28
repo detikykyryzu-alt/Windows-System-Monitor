@@ -32,6 +32,21 @@ public sealed class MetricRow(string id, string name, string category, string un
     public string State { get => state; private set => SetField(ref this.state, value); }
     public Visibility CardVisibility => isAvailable || showUnavailable ? Visibility.Visible : Visibility.Collapsed;
     public PointCollection TrendPoints { get; private set; } = [];
+    public Visibility ValueVisibility { get; private set; } = Visibility.Visible;
+    public Visibility TrendVisibility { get; private set; } = Visibility.Visible;
+
+    public void SetDisplayFormat(string format)
+    {
+        var showValue = format != "График";
+        var showTrend = format != "Число";
+        var valueVisibility = showValue ? Visibility.Visible : Visibility.Collapsed;
+        var trendVisibility = showTrend ? Visibility.Visible : Visibility.Collapsed;
+        if (ValueVisibility == valueVisibility && TrendVisibility == trendVisibility) return;
+        ValueVisibility = valueVisibility;
+        TrendVisibility = trendVisibility;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ValueVisibility)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TrendVisibility)));
+    }
 
     public string IconGlyph => Id switch
     {
