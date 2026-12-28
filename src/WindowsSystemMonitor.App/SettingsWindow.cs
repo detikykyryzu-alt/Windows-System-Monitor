@@ -30,8 +30,7 @@ public sealed class SettingsWindow : Window
         "sensors.thresholds",
         "cards.threshold",
         "display.dpi", "display.portrait",
-        "performance.perSensor", "performance.hidden",
-        "diagnostics.approval"
+        "performance.perSensor", "performance.hidden"
     };
     private readonly Section[] sections;
 
