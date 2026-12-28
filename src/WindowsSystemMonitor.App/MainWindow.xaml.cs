@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.Windows.Media;
 using Polyline = System.Windows.Shapes.Polyline;
 using Microsoft.Win32;
@@ -26,6 +28,13 @@ public partial class MainWindow : Window
     private SystemTelemetryService? _telemetry;
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ContextMenuStrip? _trayMenu;
+    private IntPtr _windowHandle;
+    private HwndSource? _windowSource;
+    private bool _hotkeyRegistered;
+    private const int GlobalHotkeyId = 0x4B41;
+    private const int WmHotkey = 0x0312;
+    private const uint ModControl = 0x0002;
+    private const uint ModAlt = 0x0001;
 
     public ObservableCollection<MetricRow> Metrics { get; } = [];
 
@@ -91,6 +100,8 @@ public partial class MainWindow : Window
             SaveSettings();
             _telemetry?.Dispose();
             SetTrayIcon(false);
+            ApplyHotkeySetting("Отключены");
+            _windowSource?.RemoveHook(WindowMessageHook);
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         };
@@ -286,6 +297,57 @@ public partial class MainWindow : Window
         settingsWindow.ShowDialog();
     }
 
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint virtualKey);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        _windowHandle = new WindowInteropHelper(this).Handle;
+        _windowSource = HwndSource.FromHwnd(_windowHandle);
+        _windowSource?.AddHook(WindowMessageHook);
+        ApplyHotkeySetting(LoadStringSetting("behavior.hotkeys", "Отключены"));
+    }
+
+    private void ApplyHotkeySetting(string setting)
+    {
+        if (_windowHandle == IntPtr.Zero)
+            return;
+
+        if (_hotkeyRegistered)
+        {
+            UnregisterHotKey(_windowHandle, GlobalHotkeyId);
+            _hotkeyRegistered = false;
+        }
+
+        if (setting != "Настроить")
+            return;
+
+        _hotkeyRegistered = RegisterHotKey(_windowHandle, GlobalHotkeyId,
+            ModControl | ModAlt, (uint)KeyInterop.VirtualKeyFromKey(Key.M));
+        if (!_hotkeyRegistered)
+        {
+            MessageBox.Show(this, "Не удалось зарегистрировать Ctrl+Alt+M. Возможно, эта комбинация уже занята другой программой.",
+                "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private IntPtr WindowMessageHook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message == WmHotkey && wParam.ToInt32() == GlobalHotkeyId)
+        {
+            if (IsVisible)
+                Hide();
+            else
+                ShowWidget();
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
     private void SetTrayIcon(bool enabled)
     {
         if (!enabled)
@@ -442,6 +504,10 @@ public partial class MainWindow : Window
         else if (key == "general.tray" && bool.TryParse(value, out var trayEnabled))
         {
             SetTrayIcon(trayEnabled);
+        }
+        else if (key == "behavior.hotkeys")
+        {
+            ApplyHotkeySetting(value);
         }
         else if (key == "general.restore" && bool.TryParse(value, out var restoreGeometry))
         {
