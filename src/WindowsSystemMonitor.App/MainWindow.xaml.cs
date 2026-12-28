@@ -121,9 +121,7 @@ public partial class MainWindow : Window
         var preferredSide = LoadStringSetting("layout.side", "");
         if (preferredSide == "Слева") Left = SystemParameters.WorkArea.Left + 18;
         else if (preferredSide == "Справа") Left = SystemParameters.WorkArea.Right - Width - 18;
-        TransparencySlider.Value = transparency * 100;
         WidgetSurface.Opacity = transparency;
-        TransparencyValue.Text = $"{transparency * 100:0}%";
     }
 
     private void RestoreMetricOrder()
@@ -353,8 +351,6 @@ public partial class MainWindow : Window
             Topmost = false;
             MetricsList.Opacity = 1;
             WidgetSurface.Opacity = 0.92;
-            TransparencySlider.Value = 92;
-            TransparencyValue.Text = "92%";
             ApplyCardStyle(cornerRadius: 9, spacing: 8, minHeight: 92);
             _telemetry?.SetInterval(TimeSpan.FromSeconds(1));
             ApplyTheme("Тёмная", "Сине-фиолетовый");
