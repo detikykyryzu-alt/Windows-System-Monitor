@@ -104,7 +104,7 @@ public partial class MainWindow : Window
         MetricsList.Opacity = Math.Clamp(cardOpacity / 100d, 0.4, 1.0);
         ApplyCardStyle(cornerRadius: LoadNumericSetting("appearance.radius", 10),
             spacing: LoadNumericSetting("layout.spacing", 8),
-            minHeight: LoadNumericSetting("layout.height", 0));
+            minHeight: LoadNumericSetting("layout.height", 92));
         TransparencySlider.Value = transparency * 100;
         WidgetSurface.Opacity = transparency;
         TransparencyValue.Text = $"{transparency * 100:0}%";
