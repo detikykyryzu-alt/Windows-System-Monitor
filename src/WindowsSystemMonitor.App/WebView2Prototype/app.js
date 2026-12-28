@@ -14,6 +14,7 @@
   const history = new Map();
   const lastRecorded = new Map();
   const cards = new Map();
+  const settingTimers = new Map();
   const displaySettings = {
     cardFormat: "Авто",
     temperatureUnits: "Авто",
@@ -395,13 +396,31 @@
     document.getElementById("showUnavailable").checked = displaySettings.showUnavailable;
   }
 
+  function persistRangeSetting(key, value, immediate = false) {
+    if (settingTimers.has(key)) {
+      clearTimeout(settingTimers.get(key));
+      settingTimers.delete(key);
+    }
+    if (immediate) {
+      postToHost({ type: "appearanceSetting", key, value: String(value) });
+      return;
+    }
+    const timer = setTimeout(() => {
+      settingTimers.delete(key);
+      postToHost({ type: "appearanceSetting", key, value: String(value) });
+    }, 180);
+    settingTimers.set(key, timer);
+  }
+
   function bindRange(id, variable, key, scale) {
     const control = document.getElementById(id);
-    control.addEventListener("input", () => {
+    const apply = immediate => {
       const value = Number(control.value);
       root.style.setProperty(variable, scale(value));
-      postToHost({ type: "appearanceSetting", key, value: String(value) });
-    });
+      persistRangeSetting(key, value, immediate);
+    };
+    control.addEventListener("input", () => apply(false));
+    control.addEventListener("change", () => apply(true));
   }
 
   function setActiveTab(tabName) {
@@ -447,16 +466,20 @@
     applyVisualSettings();
     postToHost({ type: "appearanceSetting", key: "appearance.material", value: event.target.value });
   });
-  document.getElementById("radius").addEventListener("input", event => {
+  const radiusControl = document.getElementById("radius");
+  radiusControl.addEventListener("input", event => {
     displaySettings.radius = Number(event.target.value);
     applyVisualSettings();
-    postToHost({ type: "appearanceSetting", key: "appearance.radius", value: event.target.value });
+    persistRangeSetting("appearance.radius", event.target.value, false);
   });
-  document.getElementById("border").addEventListener("input", event => {
+  const borderControl = document.getElementById("border");
+  borderControl.addEventListener("input", event => {
     displaySettings.border = Number(event.target.value);
     applyVisualSettings();
-    postToHost({ type: "appearanceSetting", key: "appearance.border", value: event.target.value });
+    persistRangeSetting("appearance.border", event.target.value, false);
   });
+  radiusControl.addEventListener("change", event => persistRangeSetting("appearance.radius", event.target.value, true));
+  borderControl.addEventListener("change", event => persistRangeSetting("appearance.border", event.target.value, true));
   document.getElementById("font").addEventListener("change", event => {
     displaySettings.font = event.target.value;
     applyVisualSettings();
