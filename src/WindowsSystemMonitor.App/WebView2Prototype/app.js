@@ -380,7 +380,7 @@
     displaySettings.border = Number(settings.border ?? 45);
     displaySettings.font = settings.font || "Средний";
     displaySettings.icons = settings.icons || "Средний";
-    displaySettings.animations = settings.animations !== "false";
+    displaySettings.animations = String(settings.animations).toLowerCase() !== "false";
     document.getElementById("theme").value = displaySettings.theme;
     document.getElementById("accent").value = displaySettings.accent;
     document.getElementById("material").value = displaySettings.material;
