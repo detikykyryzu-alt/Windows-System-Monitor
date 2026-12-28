@@ -31,6 +31,15 @@ jobs:
         run: dotnet build WindowsSystemMonitor.sln --configuration Release --no-restore
       - name: Run automated tests
         run: dotnet test WindowsSystemMonitor.sln --configuration Release --no-build --verbosity normal
+      - name: Validate WebView2 prototype assets
+        shell: pwsh
+        run: |
+          $root = "src/WindowsSystemMonitor.App/WebView2Prototype"
+          foreach ($asset in @("index.html", "styles.css", "app.js")) {
+            $path = Join-Path $root $asset
+            if (!(Test-Path $path)) { throw "Missing WebView2 asset: $path" }
+          }
+          node --check (Join-Path $root "app.js")
       - name: Publish self-contained single-file app
         shell: pwsh
         run: |
