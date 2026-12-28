@@ -9,6 +9,9 @@ using Polyline = System.Windows.Shapes.Polyline;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
+using Point = System.Windows.Point;
+using MouseEventArgs = System.Windows.Input.MouseEventArgs;
+using DragEventArgs = System.Windows.DragEventArgs;
 using WindowsSystemMonitor.Core.Telemetry;
 
 namespace WindowsSystemMonitor.App;
