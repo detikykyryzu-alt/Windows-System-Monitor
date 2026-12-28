@@ -23,6 +23,12 @@ public sealed class MetricRow(string id, string name, string category, string un
         State = sample.State;
     }
 
+    public void MarkUnavailable()
+    {
+        Value = "—";
+        State = "Датчик не обнаружен или временно недоступен";
+    }
+
     private void SetField(ref string field, string newValue, [CallerMemberName] string? propertyName = null)
     {
         if (field == newValue) return;
