@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private MetricRow? _dragCandidate;
     private WidgetSettings _settings = new();
     private bool _isReady;
+    private bool _dragLocked;
 
     public ObservableCollection<MetricRow> Metrics { get; } = [];
 
@@ -93,6 +94,7 @@ public partial class MainWindow : Window
         }
 
         Topmost = _settings.Topmost;
+        _dragLocked = LoadBooleanSetting("layout.lock") || LoadBooleanSetting("behavior.lockDrag");
         var transparency = Math.Clamp(_settings.Transparency, 0.55, 1.0);
         TransparencySlider.Value = transparency * 100;
         WidgetSurface.Opacity = transparency;
@@ -160,6 +162,37 @@ public partial class MainWindow : Window
         else if (key == "profiles.active")
         {
             ApplyBuiltInProfile(value);
+        }
+        else if (key == "appearance.cardOpacity" && double.TryParse(value, out var cardOpacity))
+        {
+            MetricsList.Opacity = Math.Clamp(cardOpacity / 100d, 0.4, 1.0);
+        }
+        else if (key == "appearance.radius" && double.TryParse(value, out var radius))
+        {
+            ApplyCardStyle(cornerRadius: Math.Clamp(radius, 0, 24));
+        }
+        else if (key == "appearance.border" && double.TryParse(value, out var border))
+        {
+            var alpha = (byte)Math.Clamp(border * 2.2, 0, 220);
+            WidgetSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(alpha, 84, 100, 130));
+        }
+        else if (key == "layout.spacing" && double.TryParse(value, out var spacing))
+        {
+            ApplyCardStyle(spacing: Math.Clamp(spacing, 0, 32));
+        }
+        else if (key == "layout.height" && double.TryParse(value, out var cardHeight))
+        {
+            ApplyCardStyle(minHeight: Math.Clamp(cardHeight, 48, 180));
+        }
+        else if ((key == "layout.lock" || key == "behavior.lockDrag") && bool.TryParse(value, out var locked))
+        {
+            _dragLocked = locked || LoadBooleanSetting(key == "layout.lock" ? "behavior.lockDrag" : "layout.lock");
+        }
+        else if (key == "layout.side")
+        {
+            var area = SystemParameters.WorkArea;
+            Left = value == "Слева" ? area.Left + 18 : area.Right - Width - 18;
+            SaveSettingsIfReady();
         }
     }
 
@@ -243,6 +276,44 @@ public partial class MainWindow : Window
         }
     }
 
+    private static bool LoadBooleanSetting(string key)
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "WindowsSystemMonitor", "settings-hub.json");
+        try
+        {
+            if (!File.Exists(path)) return false;
+            var values = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path));
+            return values is not null && values.TryGetValue(key, out var value) &&
+                   bool.TryParse(value, out var result) && result;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return false;
+        }
+    }
+
+    private void ApplyCardStyle(double? cornerRadius = null, double? spacing = null, double? minHeight = null)
+    {
+        foreach (var border in FindVisualChildren<Border>(MetricsList))
+        {
+            if (cornerRadius.HasValue) border.CornerRadius = new CornerRadius(cornerRadius.Value);
+            if (spacing.HasValue) border.Margin = new Thickness(0, 0, 0, spacing.Value);
+            if (minHeight.HasValue) border.MinHeight = minHeight.Value;
+        }
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T typed) yield return typed;
+            foreach (var descendant in FindVisualChildren<T>(child))
+                yield return descendant;
+        }
+    }
+
     private void TransparencySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (WidgetSurface is null || TransparencyValue is null)
@@ -260,6 +331,7 @@ public partial class MainWindow : Window
 
     private void Metrics_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (_dragLocked) return;
         _dragStartPoint = e.GetPosition(MetricsList);
         var container = ItemsControl.ContainerFromElement(MetricsList, e.OriginalSource as DependencyObject) as ContentPresenter;
         _dragCandidate = container?.Content as MetricRow;
@@ -267,6 +339,7 @@ public partial class MainWindow : Window
 
     private void Metrics_PreviewMouseMove(object sender, MouseEventArgs e)
     {
+        if (_dragLocked) return;
         if (e.LeftButton != MouseButtonState.Pressed || _dragCandidate is null)
             return;
 
