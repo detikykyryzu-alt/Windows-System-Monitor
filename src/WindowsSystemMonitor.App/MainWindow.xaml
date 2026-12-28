@@ -55,7 +55,7 @@
                                     <TextBlock Grid.Column="0" Tag="MetricIcon" Text="{Binding IconGlyph}" FontFamily="Segoe UI Symbol"
                                                Foreground="{Binding IconBrush}" FontSize="20" VerticalAlignment="Center"
                                                HorizontalAlignment="Center"/>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="5,0,4,0">
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="5,0,4,0" Visibility="{Binding ValueVisibility}">
                                         <TextBlock Tag="MetricName" Text="{Binding Name}" FontSize="11.5"
                                                    FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                         <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
@@ -65,7 +65,7 @@
                                                        FontSize="10" VerticalAlignment="Bottom" Margin="4,0,0,1"/>
                                         </StackPanel>
                                     </StackPanel>
-                                    <Polyline Grid.Column="2" Points="{Binding TrendPoints}" Stroke="{Binding TrendBrush}"
+                                    <Polyline Grid.Column="2" Visibility="{Binding TrendVisibility}" Points="{Binding TrendPoints}" Stroke="{Binding TrendBrush}"
                                               StrokeThickness="1.5" StrokeLineJoin="Round" Stretch="Fill" MinWidth="24"
                                               Height="25" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="3,0,0,0"/>
                                 </Grid>
