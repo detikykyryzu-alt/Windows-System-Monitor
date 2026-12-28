@@ -1,0 +1,183 @@
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace WindowsSystemMonitor.App;
+
+public sealed class SettingsWindow : Window
+{
+    private readonly Dictionary<string,string> values;
+    private readonly Action<string,string>? changed;
+    private readonly StackPanel page = new() { Margin = new Thickness(22) };
+    private readonly TextBlock status = new() { Foreground = Brushes.LightGreen, Margin = new Thickness(20,8,20,12) };
+    private static string PathName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WindowsSystemMonitor", "settings-hub.json");
+    private sealed record Item(string Key,string Name,string Kind,string Default,string Note,string[]? Options=null,double Min=0,double Max=100,string Suffix="");
+    private sealed record Section(string Name,string Description,Item[] Items);
+    private static Item Check(string k,string n,string d,string note)=>new(k,n,"check",d,note);
+    private static Item Choice(string k,string n,string d,string note,params string[] opts)=>new(k,n,"choice",d,note,opts);
+    private static Item Range(string k,string n,string d,string note,double min,double max,string suffix="")=>new(k,n,"range",d,note,null,min,max,suffix);
+    private readonly Section[] sections = Build();
+
+    public SettingsWindow(double opacity, Action<string,string>? onChanged=null)
+    {
+        changed=onChanged; values=Load(); values.TryAdd("appearance.panelOpacity",Math.Round(opacity*100).ToString());
+        Title="Настройки Windows System Monitor"; Width=980; Height=700; MinWidth=760; MinHeight=540;
+        WindowStartupLocation=WindowStartupLocation.CenterOwner; Background=Brush("#10131B"); Foreground=Brush("#F2F3FA");
+        var root=new Grid(); root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(230)}); root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        var nav=new DockPanel{Background=Brush("#171D29")};
+        DockPanel.SetDock(new TextBlock{Text="WINDOWS SYSTEM MONITOR",FontWeight=FontWeights.Bold,Margin=new Thickness(16,22,8,18),Foreground=Brush("#C5D2E5")},Dock.Top);
+        var brand=new TextBlock{Text="WINDOWS SYSTEM MONITOR",FontWeight=FontWeights.Bold,Margin=new Thickness(16,22,8,18),Foreground=Brush("#C5D2E5")}; DockPanel.SetDock(brand,Dock.Top); nav.Children.Add(brand);
+        var list=new ListBox{Background=Brush("#171D29"),Foreground=Foreground,BorderThickness=new Thickness(0),Padding=new Thickness(8)};
+        for(int i=0;i<sections.Length;i++) list.Items.Add(new ListBoxItem{Content=sections[i].Name,Tag=i,Padding=new Thickness(10)});
+        list.SelectionChanged+=(_,_)=>{if(list.SelectedItem is ListBoxItem x && x.Tag is int i) Show(i);}; nav.Children.Add(list); root.Children.Add(nav);
+        var right=new DockPanel(); Grid.SetColumn(right,1); root.Children.Add(right);
+        var close=new Button{Content="Закрыть",Width=90,Margin=new Thickness(0,12,22,12),HorizontalAlignment=HorizontalAlignment.Right};
+        close.Click+=(_,_)=>Close(); DockPanel.SetDock(close,Dock.Bottom); right.Children.Add(close);
+        DockPanel.SetDock(status,Dock.Bottom); right.Children.Add(status);
+        right.Children.Add(new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Content=page});
+        Content=root; list.SelectedIndex=0;
+    }
+
+    private void Show(int index)
+    {
+        page.Children.Clear(); var s=sections[index];
+        page.Children.Add(new TextBlock{Text=s.Name,FontSize=25,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,6)});
+        page.Children.Add(new TextBlock{Text=s.Description,Foreground=Brush("#A5ABC0"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,18)});
+        foreach(var item in s.Items)
+        {
+            var row=new DockPanel();
+            var text=new StackPanel(); text.Children.Add(new TextBlock{Text=item.Name,FontWeight=FontWeights.SemiBold});
+            text.Children.Add(new TextBlock{Text=item.Note,Foreground=Brush("#98A4B9"),FontSize=11,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,10,0)});
+            row.Children.Add(text); var control=ControlFor(item); DockPanel.SetDock(control,Dock.Right); row.Children.Add(control);
+            page.Children.Add(new Border{Background=Brush("#191F2D"),BorderBrush=Brush("#303B50"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(14),Margin=new Thickness(0,0,0,9),Child=row});
+        }
+        page.Children.Add(new TextBlock{Text="Изменения сохраняются автоматически. Функции, ожидающие подключения системного модуля, пока сохраняются как предпочтения.",Foreground=Brush("#8998B2"),FontSize=11,Margin=new Thickness(0,8,0,0)});
+    }
+
+    private FrameworkElement ControlFor(Item item)
+    {
+        values.TryGetValue(item.Key,out var current); current??=item.Default;
+        if(item.Kind=="check")
+        {
+            var c=new CheckBox{IsChecked=bool.TryParse(current,out var b)&&b,MinWidth=120,VerticalAlignment=VerticalAlignment.Center};
+            c.Checked+=(_,_)=>Set(item,"true"); c.Unchecked+=(_,_)=>Set(item,"false"); return c;
+        }
+        if(item.Kind=="choice")
+        {
+            var c=new ComboBox{ItemsSource=item.Options,SelectedItem=item.Options!.Contains(current)?current:item.Default,MinWidth=155,Padding=new Thickness(5)};
+            c.SelectionChanged+=(_,_)=>{if(c.SelectedItem is string v)Set(item,v);}; return c;
+        }
+        if(item.Kind=="range")
+        {
+            double.TryParse(current,out var v); var slider=new Slider{Minimum=item.Min,Maximum=item.Max,Value=Math.Clamp(v,item.Min,item.Max),Width=135};
+            var label=new TextBlock{Text=slider.Value.ToString("0")+item.Suffix,Width=55,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0)};
+            slider.ValueChanged+=(_,e)=>{label.Text=e.NewValue.ToString("0")+item.Suffix;Set(item,e.NewValue.ToString("0.##"));};
+            return new StackPanel{Orientation=Orientation.Horizontal,Children={slider,label}};
+        }
+        var input=new TextBox{Text=current,Width=150,Padding=new Thickness(5)}; input.LostFocus+=(_,_)=>Set(item,input.Text); return input;
+    }
+
+    private void Set(Item item,string value)
+    {
+        values[item.Key]=value;
+        try { Directory.CreateDirectory(Path.GetDirectoryName(PathName)!); File.WriteAllText(PathName,JsonSerializer.Serialize(values,new JsonSerializerOptions{WriteIndented=true})); status.Text="Сохранено"; changed?.Invoke(item.Key,value); }
+        catch(IOException){status.Text="Не удалось сохранить настройки: ошибка файла.";}
+        catch(UnauthorizedAccessException){status.Text="Нет доступа для сохранения настроек.";}
+    }
+
+    private static Dictionary<string,string> Load()
+    {
+        try{return File.Exists(PathName)?JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(PathName))??new():new();}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException){return new();}
+    }
+    private static SolidColorBrush Brush(string c)=>new((Color)ColorConverter.ConvertFromString(c));
+
+    private static Section[] Build() =>
+    [
+        new("Общие","Запуск, язык, обновления и восстановление.",[
+            Check("general.start","Запуск вместе с Windows","false","Автозапуск текущего пользователя."),
+            Check("general.login","Показывать виджет после входа","true","Восстановление виджета после входа."),
+            Check("general.tray","Значок в системной области","true","Значок рядом с часами."),
+            Choice("general.language","Язык интерфейса","Русский","Язык меню и уведомлений.","Русский"),
+            Choice("general.updates","Проверка обновлений","Автоматически","Режим обновлений.","Автоматически","Вручную","Отключено"),
+            Check("general.restore","Восстанавливать положение и профиль","true","Последняя геометрия и активный профиль."),
+            Check("general.resetConfirm","Подтверждать полный сброс","true","Защита от случайного сброса.")]),
+        new("Внешний вид","Темы, прозрачность, цвета и плотность.",[
+            Choice("appearance.theme","Тема","Тёмная","Светлая, тёмная или системная.","Тёмная","Светлая","Системная"),
+            Choice("appearance.accent","Акцентный цвет","Сине-фиолетовый","Цвет выделения и графиков.","Сине-фиолетовый","Синий","Фиолетовый","Зелёный","Пользовательский"),
+            Range("appearance.panelOpacity","Прозрачность панели","92","Общая прозрачность панели.",55,100,"%"),
+            Range("appearance.cardOpacity","Прозрачность карточек","100","Отдельная прозрачность карточек.",40,100,"%"),
+            Range("appearance.border","Видимость границ","45","Интенсивность разделителей.",0,100,"%"),
+            Range("appearance.radius","Скругление углов","10","Радиус карточек и панели.",0,24," px"),
+            Choice("appearance.material","Материал поверхности","Полупрозрачный","Тип фона и эффект размытия.","Полупрозрачный","Сплошной","Системный эффект"),
+            Choice("appearance.font","Размер шрифта","Средний","Масштаб текста.","Маленький","Средний","Большой"),
+            Choice("appearance.icons","Размер значков","Средний","Масштаб пиктограмм.","Маленький","Средний","Большой"),
+            Check("appearance.animations","Плавные анимации","true","Можно отключить для экономии ресурсов.")]),
+        new("Компоновка","Ориентация, положение, размеры и порядок.",[
+            Choice("layout.mode","Формат отображения","Вертикальная лента","Тип компоновки.","Вертикальная лента","Горизонтальная лента","Боковая панель","Отдельные виджеты"),
+            Choice("layout.side","Сторона экрана","Справа","Положение панели.","Справа","Слева","Свободно"),
+            Range("layout.offset","Отступ от края","18","Расстояние от границы рабочей области.",0,120," px"),
+            Range("layout.spacing","Расстояние между карточками","8","Интервал между элементами.",0,32," px"),
+            Range("layout.height","Высота карточки","92","Базовая высота карточки.",48,180," px"),
+            Choice("layout.align","Выравнивание","По центру","Выравнивание содержимого.","По центру","Слева","Справа"),
+            Check("layout.free","Свободное размещение","true","Независимое размещение виджетов."),
+            Check("layout.lock","Закрепить положение","false","Блокировать перемещение."),
+            Check("layout.resize","Изменять размер за края","true","Перетаскивание краёв и углов."),
+            Check("layout.workarea","Удерживать в рабочей области","true","Учитывать панель задач.")]),
+        new("Показатели и датчики","Каталог сенсоров, поиск, источники и пороги.",[
+            Choice("sensors.source","Источник датчиков","Автоматически","Выбор доступного провайдера.","Автоматически","HWiNFO Shared Memory","LibreHardwareMonitor","Windows API"),
+            Check("sensors.unavailable","Показывать недоступные датчики","true","Показывать причину отсутствия."),
+            Check("sensors.search","Поиск по названию и категории","true","Фильтр каталога."),
+            Check("sensors.units","Настройка единиц и точности","true","Единицы измерения и формат."),
+            Check("sensors.thresholds","Предупреждения и пороги","true","Пользовательские границы."),
+            Check("sensors.categories","Категории CPU/GPU/RAM/SSD/сеть/охлаждение","true","Фильтры категорий.")]),
+        new("Карточки","Содержимое и индивидуальное оформление метрик.",[
+            Choice("cards.format","Формат значения","Авто","Число, процент, график или шкала.","Авто","Число","Процент","График","Шкала"),
+            Check("cards.icon","Показывать значок","true","Иконка метрики."),
+            Check("cards.title","Показывать название","true","Название карточки."),
+            Check("cards.unit","Показывать единицы","true","°C, %, МБ/с и т. п."),
+            Check("cards.graph","Мини-график","true","История при наличии данных."),
+            Choice("cards.period","Период графика","60 секунд","Окно истории.","30 секунд","60 секунд","5 минут","15 минут"),
+            Choice("cards.density","Плотность","Обычная","Компактный или подробный вид.","Компактная","Обычная","Подробная"),
+            Check("cards.threshold","Индивидуальные пороги","true","Пороги для каждой карточки.")]),
+        new("Поведение","Окна, игры, полноэкранный режим и горячие клавиши.",[
+            Check("behavior.topmost","Поверх остальных окон","false","Always on top."),
+            Check("behavior.fullscreen","Скрывать в полноэкранном режиме","true","Не перекрывать приложения."),
+            Check("behavior.games","Снижать частоту в играх","true","Уменьшать нагрузку."),
+            Check("behavior.pause","Пауза опроса в полноэкранном режиме","false","Останавливать обновление."),
+            Check("behavior.lockDrag","Блокировать перетаскивание","false","Защита положения."),
+            Choice("behavior.hover","Поведение при наведении","Без изменений","Реакция на курсор.","Без изменений","Показывать управление","Снижать прозрачность"),
+            Choice("behavior.hotkeys","Горячие клавиши","Отключены","Быстрый вызов функций.","Отключены","Настроить"),
+            Check("behavior.wake","Восстановление после сна","true","Повторный запуск опроса.")]),
+        new("Мониторы и экраны","Выбор дисплея, DPI и рабочая область.",[
+            Check("display.detect","Автообнаружение мониторов","true","Реакция на изменение конфигурации."),
+            Choice("display.target","Целевой экран","Основной","Выбор монитора.","Основной","Текущий","Выбрать вручную"),
+            Check("display.profiles","Отдельное положение на каждом экране","true","Геометрия для каждого дисплея."),
+            Check("display.dpi","Учитывать DPI и масштаб Windows","true","Масштабирование элементов."),
+            Check("display.workarea","Учитывать рабочую область и панель задач","true","Не перекрывать панель задач."),
+            Check("display.portrait","Портретная ориентация","true","Вертикальные экраны."),
+            Check("display.reflow","Перестраивать при отключении экрана","true","Перенос на доступный дисплей.")]),
+        new("Производительность","Частота опроса, история и нагрузка.",[
+            Choice("performance.interval","Общий интервал опроса","1000 мс","Частота обновления.","500 мс","1000 мс","2000 мс","5000 мс"),
+            Check("performance.perSensor","Индивидуальные интервалы датчиков","true","Разные интервалы для разных сенсоров."),
+            Choice("performance.graph","Частота записи графиков","1 секунда","Интервал истории.","500 мс","1 секунда","2 секунды","5 секунд"),
+            Check("performance.hidden","Останавливать опрос скрытых карточек","true","Не опрашивать скрытые метрики."),
+            Check("performance.fullscreen","Пауза в полноэкранных приложениях","false","Снижать нагрузку."),
+            Choice("performance.budget","Режим нагрузки","Сбалансированный","Бюджет CPU/RAM.","Экономичный","Сбалансированный","Высокая частота")]),
+        new("Профили","Рабочие, игровые и пользовательские наборы.",[
+            Choice("profiles.active","Активный профиль","Рабочий стол","Выбранный профиль.","Рабочий стол","Игровой","Компактный","Расширенный мониторинг"),
+            Check("profiles.auto","Автопереключение профиля","false","Переключение по сценарию."),
+            Check("profiles.transfer","Импорт и экспорт","true","Перенос пользовательских профилей."),
+            Check("profiles.reset","Подтверждать сброс профиля","true","Подтверждение операции.")]),
+        new("Диагностика","Источники, оборудование, ошибки и журнал.",[
+            Check("diagnostics.providers","Статус источников данных","true","Состояние провайдеров."),
+            Check("diagnostics.hardware","Обнаруженное оборудование","true","CPU/GPU/накопители."),
+            Check("diagnostics.sensors","Доступные температуры, частоты и вентиляторы","true","Только реальные датчики."),
+            Check("diagnostics.errors","Ошибки провайдеров","true","Причины отказов."),
+            Check("diagnostics.log","Журнал приложения","true","Локальные записи событий."),
+            Check("diagnostics.report","Диагностический отчёт","true","Сбор сведений для анализа."),
+            Check("diagnostics.approval","Не менять систему без подтверждения","true","Без скрытых изменений Windows/драйверов/служб.")])
+    ];
+}
