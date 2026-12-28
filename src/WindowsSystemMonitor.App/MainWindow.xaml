@@ -27,7 +27,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="34"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets"
+                <TextBlock Grid.Column="0" Tag="BrandIcon" Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets"
                            FontSize="18" Foreground="#79BDEB" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="Системный монитор" FontSize="13" FontWeight="SemiBold"
                            VerticalAlignment="Center" Margin="7,0,0,0" TextTrimming="CharacterEllipsis"/>
