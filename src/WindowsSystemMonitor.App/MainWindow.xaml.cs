@@ -519,21 +519,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void TransparencySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (WidgetSurface is null || TransparencyValue is null)
-            return;
-
-        var value = Math.Clamp(e.NewValue, 55, 100);
-        WidgetSurface.Opacity = value / 100d;
-        TransparencyValue.Text = $"{value:0}%";
-        if (_isReady)
-        {
-            _settings.Transparency = value / 100d;
-            SaveSettings();
-        }
-    }
-
     private void Metrics_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (_dragLocked) return;
