@@ -32,7 +32,7 @@ public sealed class SettingsWindow : Window
         "cards.format", "cards.threshold",
         "display.target", "display.profiles", "display.dpi", "display.portrait",
         "performance.perSensor", "performance.hidden",
-        "diagnostics.log", "diagnostics.approval"
+        "diagnostics.approval"
     };
     private readonly Section[] sections;
 
