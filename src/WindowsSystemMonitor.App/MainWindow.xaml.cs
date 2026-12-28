@@ -225,6 +225,14 @@ public partial class MainWindow : Window
         {
             ApplySensorVisibility(key["sensors.visible.".Length..], visible);
         }
+        else if (key == "sensors.openCatalog")
+        {
+            var catalogWindow = new SensorCatalogWindow(_telemetry?.SensorCatalog ?? [], ApplySettingsHubValue)
+            {
+                Owner = this
+            };
+            catalogWindow.ShowDialog();
+        }
         else if (key == "profiles.active")
         {
             ApplyBuiltInProfile(value);
@@ -288,6 +296,7 @@ public partial class MainWindow : Window
 
     private void ApplyTelemetrySamples(IReadOnlyDictionary<string, MetricSample> samples)
     {
+        SyncDiscoveredSensors();
         foreach (var metric in Metrics)
         {
             if (samples.TryGetValue(metric.Id, out var sample))
@@ -297,18 +306,40 @@ public partial class MainWindow : Window
         }
     }
 
+    private void SyncDiscoveredSensors()
+    {
+        if (_telemetry is null)
+            return;
+
+        foreach (var sensor in _telemetry.SensorCatalog)
+        {
+            if (!LoadBooleanSetting($"sensors.visible.{sensor.Id}") ||
+                Metrics.Any(metric => metric.Id == sensor.Id))
+                continue;
+
+            Metrics.Add(new MetricRow(sensor.Id, sensor.DisplayName, sensor.Category, sensor.Unit));
+            RestoreMetricOrder();
+        }
+    }
+
     private void ApplySensorVisibility(string sensorId, bool visible)
     {
         var descriptor = DefaultSensorCatalog.Create().FirstOrDefault(sensor => sensor.Id == sensorId);
-        if (descriptor is null)
+        var hardwareDescriptor = _telemetry?.SensorCatalog.FirstOrDefault(sensor => sensor.Id == sensorId);
+        if (descriptor is null && hardwareDescriptor is null)
             return;
+
+        var displayName = descriptor?.DisplayName ?? hardwareDescriptor!.DisplayName;
+        var categoryName = descriptor is not null
+            ? GetCategoryName(descriptor.Category)
+            : hardwareDescriptor!.Category;
+        var unit = descriptor?.Unit ?? hardwareDescriptor!.Unit;
 
         _settings.HasSensorVisibility = true;
         var existing = Metrics.FirstOrDefault(metric => metric.Id == sensorId);
         if (visible && existing is null)
         {
-            Metrics.Add(new MetricRow(descriptor.Id, descriptor.DisplayName,
-                GetCategoryName(descriptor.Category), descriptor.Unit));
+            Metrics.Add(new MetricRow(sensorId, displayName, categoryName, unit));
             RestoreMetricOrder();
         }
         else if (!visible && existing is not null)
