@@ -162,6 +162,7 @@ public partial class WebView2PrototypeWindow : Window
             var settings = LoadSettingsHub();
             ApplyInitialPlacement(settings);
             RestoreWindowBounds();
+            EnsureTargetDisplayAvailable();
             displaySignature = GetDisplaySignature();
             if (!settings.TryGetValue("general.tray", out var trayValue) ||
                 !bool.TryParse(trayValue, out var trayEnabled) || trayEnabled)
@@ -551,6 +552,20 @@ public partial class WebView2PrototypeWindow : Window
                 primary = screen.Primary,
                 current = screen.DeviceName == currentDevice
             }).ToArray();
+    }
+
+    private void EnsureTargetDisplayAvailable()
+    {
+        var settings = LoadSettingsHub();
+        var target = settings.GetValueOrDefault("display.target", "Основной");
+        if (target is "Основной" or "Текущий" ||
+            Forms.Screen.AllScreens.Any(screen =>
+                string.Equals(screen.DeviceName, target, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        var primary = Forms.Screen.PrimaryScreen ?? Forms.Screen.AllScreens.FirstOrDefault();
+        if (primary is not null)
+            SaveSettingsHubValue("display.target", primary.DeviceName);
     }
 
     private void RefreshDisplayConfiguration()
