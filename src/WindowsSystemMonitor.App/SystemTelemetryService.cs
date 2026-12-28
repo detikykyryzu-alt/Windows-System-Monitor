@@ -34,6 +34,7 @@ public sealed class SystemTelemetryService : IDisposable
     }
 
     public event Action<IReadOnlyDictionary<string, MetricSample>>? SamplesUpdated;
+    public event Action<string>? ErrorOccurred;
 
     public SystemTelemetryService()
     {
@@ -108,6 +109,7 @@ public sealed class SystemTelemetryService : IDisposable
         {
             // A failed sensor/provider cycle must never escape the async timer callback.
             LastError = $"Ошибка опроса телеметрии: {error.Message}";
+            ErrorOccurred?.Invoke(LastError);
         }
         finally
         {
