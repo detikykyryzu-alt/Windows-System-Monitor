@@ -27,7 +27,7 @@ public sealed class SettingsWindow : Window
     {
         "appearance.animations",
         "layout.mode", "layout.free",
-        "sensors.source", "sensors.unavailable", "sensors.units",
+        "sensors.source", "sensors.units",
         "sensors.thresholds",
         "cards.format", "cards.threshold",
         "display.target", "display.profiles", "display.dpi", "display.portrait",
