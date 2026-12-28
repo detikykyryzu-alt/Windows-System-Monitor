@@ -64,7 +64,7 @@ jobs:
         shell: pwsh
         run: |
           $runtime = "installer/MicrosoftEdgeWebView2Bootstrapper.exe"
-          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2099617" -OutFile $runtime
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile $runtime
           if (!(Test-Path $runtime) -or (Get-Item $runtime).Length -le 0 -or (Get-Item $runtime).Length -ge 50000000) { throw "WebView2 bootstrapper download is missing or unexpectedly large." }
           $signature = Get-AuthenticodeSignature $runtime
           if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft") {
