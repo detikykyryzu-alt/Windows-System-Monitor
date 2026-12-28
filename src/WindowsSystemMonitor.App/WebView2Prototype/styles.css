@@ -202,7 +202,7 @@ body {
 
 .widget[data-theme="light"] {
   color: #1d2940;
-  background: rgba(245, 248, 255, .88);
+  background: var(--panel-background);
   border-color: rgba(82, 105, 143, var(--border-alpha));
   box-shadow: 0 18px 48px rgba(26, 42, 69, .16), inset 0 1px 0 rgba(255,255,255,.7);
 }
