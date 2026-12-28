@@ -399,6 +399,8 @@
     document.getElementById("temperatureUnits").value = displaySettings.temperatureUnits;
     document.getElementById("showUnavailable").checked = displaySettings.showUnavailable;
     document.getElementById("layoutSide").value = settings.layoutSide || "Справа";
+    document.getElementById("displayProfiles").checked = settings.displayProfiles !== false;
+    document.getElementById("displayDetect").checked = settings.displayDetect !== false;
     document.getElementById("layoutOffset").value = settings.layoutOffset ?? "18";
     document.getElementById("topmost").checked = settings.topmost === true;
     document.getElementById("layoutLock").checked = settings.layoutLock === true;
@@ -406,6 +408,37 @@
     document.getElementById("hideFullscreen").checked = settings.hideFullscreen !== false;
     document.getElementById("pauseFullscreen").checked = settings.pauseFullscreen === true;
     document.getElementById("slowGames").checked = settings.slowGames !== false;
+  }
+
+  function updateDisplayControls(displays, settings) {
+    const select = document.getElementById("displayTarget");
+    const items = Array.isArray(displays) ? displays : [];
+    const previous = select.value;
+    select.replaceChildren();
+    for (const display of items) {
+      const option = document.createElement("option");
+      option.value = display.deviceName;
+      option.textContent = display.label;
+      select.appendChild(option);
+    }
+    if (items.length === 0) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "Мониторы не обнаружены";
+      select.appendChild(option);
+      select.disabled = true;
+      return;
+    }
+    select.disabled = false;
+    const target = settings?.displayTarget || "Основной";
+    const selected = target === "Основной"
+      ? items.find(display => display.primary)
+      : target === "Текущий"
+        ? items.find(display => display.current)
+        : items.find(display => display.deviceName === target);
+    select.value = selected?.deviceName || items.find(display => display.primary)?.deviceName || items[0].deviceName;
+    if (!selected && previous && items.some(display => display.deviceName === previous))
+      select.value = previous;
   }
 
   function persistRangeSetting(key, value, immediate = false) {
@@ -462,6 +495,16 @@
   catalogSearch.addEventListener("input", renderCatalog);
   catalogCategory.addEventListener("change", renderCatalog);
 
+  document.getElementById("displayTarget").addEventListener("change", event => {
+    if (event.target.value)
+      postToHost({ type: "appearanceSetting", key: "display.target", value: event.target.value });
+  });
+  document.getElementById("displayProfiles").addEventListener("change", event => {
+    postToHost({ type: "appearanceSetting", key: "display.profiles", value: String(event.target.checked) });
+  });
+  document.getElementById("displayDetect").addEventListener("change", event => {
+    postToHost({ type: "appearanceSetting", key: "display.detect", value: String(event.target.checked) });
+  });
   document.getElementById("layoutSide").addEventListener("change", event => {
     postToHost({ type: "appearanceSetting", key: "layout.side", value: event.target.value });
   });
@@ -576,6 +619,7 @@
         catalogSignature = allMetrics.map(metric =>
           [metric.id, metric.visible, metric.name, metric.available].join(":")).join("|");
         applyAppearanceSettings(message.settings);
+        updateDisplayControls(message.displays, message.settings);
         if (catalogSignature !== previousSignature) {
           renderCategoryOptions();
           renderCards();
