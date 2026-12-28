@@ -348,6 +348,11 @@ public partial class MainWindow : Window
             _dragLocked = false;
             Topmost = false;
             MetricsList.Opacity = 1;
+            WidgetSurface.Opacity = 0.92;
+            TransparencySlider.Value = 92;
+            TransparencyValue.Text = "92%";
+            ApplyCardStyle(cornerRadius: 9, spacing: 8, minHeight: 92);
+            _telemetry?.SetInterval(TimeSpan.FromSeconds(1));
             ApplyTheme("Тёмная", "Сине-фиолетовый");
             ApplyAdaptiveBounds(initial: true);
             _settings.Width = Width; _settings.Height = Height; _settings.Left = Left; _settings.Top = Top;
