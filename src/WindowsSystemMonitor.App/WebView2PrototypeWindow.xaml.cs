@@ -198,7 +198,25 @@ public partial class WebView2PrototypeWindow : Window
             {
                 panelOpacity = settings.GetValueOrDefault("appearance.panelOpacity", "82"),
                 cardOpacity = settings.GetValueOrDefault("appearance.cardOpacity", "62"),
-                spacing = settings.GetValueOrDefault("layout.spacing", "7")
+                spacing = settings.GetValueOrDefault("layout.spacing", "7"),
+                cardFormat = settings.GetValueOrDefault("cards.format", "Авто"),
+                temperatureUnits = settings.GetValueOrDefault("sensors.units", "Авто"),
+                showUnavailable = !settings.TryGetValue("sensors.unavailable", out var unavailableValue) ||
+                                  !bool.TryParse(unavailableValue, out var showUnavailableValue) || showUnavailableValue,
+                historyPeriodSeconds = settings.GetValueOrDefault("cards.period", "60 секунд") switch
+                {
+                    "30 секунд" => 30,
+                    "5 минут" => 300,
+                    "15 минут" => 900,
+                    _ => 60
+                },
+                graphIntervalMs = settings.GetValueOrDefault("performance.graph", "1 секунда") switch
+                {
+                    "500 мс" => 500,
+                    "2 секунды" => 2000,
+                    "5 секунд" => 5000,
+                    _ => 1000
+                }
             },
             updatedAt = DateTimeOffset.Now
         }));
@@ -268,6 +286,21 @@ public partial class WebView2PrototypeWindow : Window
                              int.TryParse(value, out var spacing))
                     {
                         SaveSettingsHubValue(key, Math.Clamp(spacing, 0, 32).ToString());
+                    }
+                    else if (key == "cards.format" && value is "Авто" or "Число" or "График")
+                    {
+                        SaveSettingsHubValue(key, value);
+                        PublishSamples();
+                    }
+                    else if (key == "sensors.units" && value is "Авто" or "Цельсий" or "Фаренгейт" or "Кельвин")
+                    {
+                        SaveSettingsHubValue(key, value);
+                        PublishSamples();
+                    }
+                    else if (key == "sensors.unavailable" && bool.TryParse(value, out var showUnavailable))
+                    {
+                        SaveSettingsHubValue(key, showUnavailable.ToString());
+                        PublishSamples();
                     }
                     break;
             }
