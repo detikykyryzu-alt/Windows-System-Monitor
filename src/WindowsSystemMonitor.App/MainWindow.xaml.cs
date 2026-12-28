@@ -198,9 +198,10 @@ public partial class MainWindow : Window
         }
         else if (key == "appearance.material")
         {
+            var lightTheme = LoadStringSetting("appearance.theme", "Тёмная") == "Светлая";
             WidgetSurface.Background = value == "Сплошной"
-                ? new SolidColorBrush(Color.FromRgb(26, 31, 43))
-                : new SolidColorBrush(Color.FromArgb(233, 26, 27, 43));
+                ? new SolidColorBrush(lightTheme ? Color.FromRgb(243, 247, 252) : Color.FromRgb(26, 31, 43))
+                : new SolidColorBrush(lightTheme ? Color.FromArgb(238, 232, 238, 247) : Color.FromArgb(233, 26, 27, 43));
         }
         else if (key == "appearance.cardOpacity" && double.TryParse(value, out var cardOpacity))
         {
@@ -381,9 +382,10 @@ public partial class MainWindow : Window
     private void ApplyTheme(string theme, string accent)
     {
         var light = theme == "Светлая";
+        var solidMaterial = LoadStringSetting("appearance.material", "Полупрозрачный") == "Сплошной";
         WidgetSurface.Background = light
-            ? new SolidColorBrush(Color.FromRgb(232, 238, 247))
-            : new SolidColorBrush(Color.FromArgb(233, 26, 27, 43));
+            ? new SolidColorBrush(solidMaterial ? Color.FromRgb(243, 247, 252) : Color.FromArgb(238, 232, 238, 247))
+            : new SolidColorBrush(solidMaterial ? Color.FromRgb(26, 31, 43) : Color.FromArgb(233, 26, 27, 43));
         WidgetSurface.BorderBrush = new SolidColorBrush(light
             ? Color.FromRgb(176, 190, 210) : Color.FromArgb(70, 84, 100, 130));
         Foreground = new SolidColorBrush(light ? Color.FromRgb(28, 40, 58) : Color.FromRgb(229, 236, 248));
