@@ -6,6 +6,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WindowsSystemMonitor.Core",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WindowsSystemMonitor.App", "src\WindowsSystemMonitor.App\WindowsSystemMonitor.App.csproj", "{B3E95A47-14F7-4D74-9E7E-4F85C1E22202}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WindowsSystemMonitor.Core.Tests", "tests\WindowsSystemMonitor.Core.Tests\WindowsSystemMonitor.Core.Tests.csproj", "{C4FA6B58-25A8-4E85-8F8F-5F96D2F33303}"
+EndProject
 Global
     GlobalSection(SolutionConfigurationPlatforms) = preSolution
         Debug|Any CPU = Debug|Any CPU
@@ -20,5 +22,9 @@ Global
         {B3E95A47-14F7-4D74-9E7E-4F85C1E22202}.Debug|Any CPU.Build.0 = Debug|Any CPU
         {B3E95A47-14F7-4D74-9E7E-4F85C1E22202}.Release|Any CPU.ActiveCfg = Release|Any CPU
         {B3E95A47-14F7-4D74-9E7E-4F85C1E22202}.Release|Any CPU.Build.0 = Release|Any CPU
+        {C4FA6B58-25A8-4E85-8F8F-5F96D2F33303}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+        {C4FA6B58-25A8-4E85-8F8F-5F96D2F33303}.Debug|Any CPU.Build.0 = Debug|Any CPU
+        {C4FA6B58-25A8-4E85-8F8F-5F96D2F33303}.Release|Any CPU.ActiveCfg = Release|Any CPU
+        {C4FA6B58-25A8-4E85-8F8F-5F96D2F33303}.Release|Any CPU.Build.0 = Release|Any CPU
     EndGlobalSection
 EndGlobal
