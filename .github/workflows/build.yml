@@ -98,7 +98,7 @@ jobs:
           $install = Start-Process -FilePath $installer -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-") -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Installer exited with code $($install.ExitCode)." }
 
-          $installDir = Join-Path $env:LOCALAPPDATA "Programs\Windows System Monitor"
+          $installDir = Join-Path $env:ProgramFiles "Windows System Monitor"
           $appExe = Join-Path $installDir "WindowsSystemMonitor.exe"
           $uninstaller = Join-Path $installDir "unins000.exe"
           if (!(Test-Path $appExe)) { throw "Installed application EXE was not found." }
