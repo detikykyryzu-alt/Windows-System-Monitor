@@ -120,7 +120,7 @@ public partial class MainWindow : Window
 
     private void ApplyAdaptiveBounds(bool initial)
     {
-        var workArea = SystemParameters.WorkArea;
+        var workArea = MonitorWorkArea.GetFor(this);
         if (workArea.Width <= 0 || workArea.Height <= 0)
             return;
 
@@ -143,10 +143,13 @@ public partial class MainWindow : Window
     {
         if (_settings.Width > 0 && _settings.Height > 0)
         {
-            Width = Math.Clamp(_settings.Width, MinWidth, Math.Max(MinWidth, SystemParameters.WorkArea.Width - 16));
-            Height = Math.Clamp(_settings.Height, MinHeight, Math.Max(MinHeight, SystemParameters.WorkArea.Height - 16));
+            // Restore the saved location first so the helper resolves the target monitor,
+            // then clamp dimensions and position to that monitor's usable work area.
             Left = _settings.Left;
             Top = _settings.Top;
+            var workArea = MonitorWorkArea.GetFor(this);
+            Width = Math.Clamp(_settings.Width, MinWidth, Math.Max(MinWidth, workArea.Width - 16));
+            Height = Math.Clamp(_settings.Height, MinHeight, Math.Max(MinHeight, workArea.Height - 16));
             ApplyAdaptiveBounds(initial: false);
         }
 
@@ -162,8 +165,9 @@ public partial class MainWindow : Window
         var borderAlpha = (byte)Math.Clamp(LoadNumericSetting("appearance.border", 45) * 2.2, 0, 220);
         WidgetSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(borderAlpha, 84, 100, 130));
         var preferredSide = LoadStringSetting("layout.side", "");
-        if (preferredSide == "Слева") Left = SystemParameters.WorkArea.Left + 18;
-        else if (preferredSide == "Справа") Left = SystemParameters.WorkArea.Right - Width - 18;
+        var preferredWorkArea = MonitorWorkArea.GetFor(this);
+        if (preferredSide == "Слева") Left = preferredWorkArea.Left + 18;
+        else if (preferredSide == "Справа") Left = preferredWorkArea.Right - Width - 18;
         WidgetSurface.Opacity = transparency;
     }
 
@@ -309,7 +313,7 @@ public partial class MainWindow : Window
         }
         else if (key == "layout.side")
         {
-            var area = SystemParameters.WorkArea;
+            var area = MonitorWorkArea.GetFor(this);
             Left = value == "Слева" ? area.Left + 18 : area.Right - Width - 18;
             SaveSettingsIfReady();
         }
