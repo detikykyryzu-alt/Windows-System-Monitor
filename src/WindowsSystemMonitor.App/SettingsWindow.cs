@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using WindowsSystemMonitor.Core.Telemetry;
 
 namespace WindowsSystemMonitor.App;
 
@@ -18,11 +19,14 @@ public sealed class SettingsWindow : Window
     private static Item Check(string k,string n,string d,string note)=>new(k,n,"check",d,note);
     private static Item Choice(string k,string n,string d,string note,params string[] opts)=>new(k,n,"choice",d,note,opts);
     private static Item Range(string k,string n,string d,string note,double min,double max,string suffix="")=>new(k,n,"range",d,note,null,min,max,suffix);
-    private readonly Section[] sections = Build();
+    private readonly Section[] sections;
 
     public SettingsWindow(double opacity, Action<string,string>? onChanged=null)
     {
-        changed=onChanged; values=Load(); values.TryAdd("appearance.panelOpacity",Math.Round(opacity*100).ToString());
+        changed=onChanged; values=Load(); sections=Build();
+        sections[3] = sections[3] with { Items = sections[3].Items.Concat(DefaultSensorCatalog.Create().Select(sensor =>
+            Check($"sensors.visible.{sensor.Id}", sensor.DisplayName, "true", $"Показывать карточку • {sensor.Unit}"))).ToArray() };
+        values.TryAdd("appearance.panelOpacity",Math.Round(opacity*100).ToString());
         Title="Настройки Windows System Monitor"; Width=980; Height=700; MinWidth=760; MinHeight=540;
         WindowStartupLocation=WindowStartupLocation.CenterOwner; Background=Brush("#10131B"); Foreground=Brush("#F2F3FA");
         var root=new Grid(); root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(230)}); root.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
