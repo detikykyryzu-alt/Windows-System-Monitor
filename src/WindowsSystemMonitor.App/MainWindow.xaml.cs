@@ -438,7 +438,7 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            // Logging must never interrupt monitoring or recursively report its own failure.
+            System.Diagnostics.Debug.WriteLine($"Diagnostic log write failed: {error.Message}");
         }
     }
 
@@ -448,10 +448,11 @@ public partial class MainWindow : Window
         {
             if (!File.Exists(DiagnosticLogPath))
                 return Array.Empty<string>();
-            return File.ReadAllLines(DiagnosticLogPath).Take(Math.Clamp(maxLines, 1, 500)).ToArray();
+            return File.ReadAllLines(DiagnosticLogPath).TakeLast(Math.Clamp(maxLines, 1, 500)).ToArray();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
+            System.Diagnostics.Debug.WriteLine($"Diagnostic log read failed: {error.Message}");
             return Array.Empty<string>();
         }
     }
