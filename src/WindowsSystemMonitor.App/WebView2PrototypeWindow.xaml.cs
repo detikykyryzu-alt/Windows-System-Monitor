@@ -26,6 +26,7 @@ public partial class WebView2PrototypeWindow : Window
     private bool pageReady;
     private bool hardwareEnabled = true;
     private bool dragLocked;
+    private bool freePlacementEnabled = true;
     private Forms.NotifyIcon? trayIcon;
     private Forms.ContextMenuStrip? trayMenu;
     private readonly DispatcherTimer boundsSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -194,6 +195,8 @@ public partial class WebView2PrototypeWindow : Window
                       bool.TryParse(lockValue, out var isLocked) && isLocked) ||
                      (settings.TryGetValue("behavior.lockDrag", out var behaviorLockValue) &&
                       bool.TryParse(behaviorLockValue, out var isBehaviorLocked) && isBehaviorLocked);
+        freePlacementEnabled = !settings.TryGetValue("layout.free", out var freeValue) ||
+                               !bool.TryParse(freeValue, out var isFreeEnabled) || isFreeEnabled;
         var resizeEnabled = !settings.TryGetValue("layout.resize", out var resizeValue) ||
                             !bool.TryParse(resizeValue, out var canResize) || canResize;
         ResizeMode = resizeEnabled ? System.Windows.ResizeMode.CanResize : System.Windows.ResizeMode.NoResize;
@@ -722,6 +725,8 @@ public partial class WebView2PrototypeWindow : Window
                               bool.TryParse(layoutLockValue, out var isLayoutLocked) && isLayoutLocked) ||
                              (settings.TryGetValue("behavior.lockDrag", out var behaviorLockValue) &&
                               bool.TryParse(behaviorLockValue, out var isBehaviorLocked) && isBehaviorLocked),
+                layoutFree = !settings.TryGetValue("layout.free", out var layoutFreeValue) ||
+                             !bool.TryParse(layoutFreeValue, out var isLayoutFree) || isLayoutFree,
                 layoutResize = !settings.TryGetValue("layout.resize", out var layoutResizeValue) ||
                                !bool.TryParse(layoutResizeValue, out var isLayoutResizeEnabled) || isLayoutResizeEnabled,
                 hideFullscreen = !settings.TryGetValue("behavior.fullscreen", out var hideFullscreenValue) ||
@@ -911,6 +916,12 @@ public partial class WebView2PrototypeWindow : Window
                         SaveSettingsHubValue(key, layoutLocked.ToString());
                         SaveSettingsHubValue("behavior.lockDrag", layoutLocked.ToString());
                         dragLocked = layoutLocked;
+                        PublishSamples();
+                    }
+                    else if (key == "layout.free" && bool.TryParse(value, out var freeEnabled))
+                    {
+                        SaveSettingsHubValue(key, freeEnabled.ToString());
+                        freePlacementEnabled = freeEnabled;
                         PublishSamples();
                     }
                     else if (key == "layout.resize" && bool.TryParse(value, out var resizeEnabled))
@@ -1159,6 +1170,10 @@ public partial class WebView2PrototypeWindow : Window
         var settings = LoadSettingsHub();
         switch (key)
         {
+            case "layout.free":
+                freePlacementEnabled = bool.TryParse(value, out var freeEnabled) && freeEnabled;
+                break;
+
             case "layout.lock":
             case "behavior.lockDrag":
                 dragLocked = (settings.TryGetValue("layout.lock", out var layoutLock) &&
@@ -1534,7 +1549,7 @@ public partial class WebView2PrototypeWindow : Window
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (!dragLocked && e.LeftButton == MouseButtonState.Pressed)
+        if (freePlacementEnabled && !dragLocked && e.LeftButton == MouseButtonState.Pressed)
             DragMove();
     }
 
