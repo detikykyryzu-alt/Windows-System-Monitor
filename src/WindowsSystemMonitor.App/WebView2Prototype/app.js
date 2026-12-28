@@ -59,17 +59,17 @@
       window.chrome.webview.postMessage(message);
   }
 
+  let lastPersistedOrder = "";
+
   function loadOrder() {
-    try {
-      const saved = JSON.parse(localStorage.getItem("prototype.cardOrder") || "[]");
-      return Array.isArray(saved) ? saved.filter(id => typeof id === "string") : [];
-    } catch (_) {
-      return [];
-    }
+    return [];
   }
 
   function saveOrder() {
-    localStorage.setItem("prototype.cardOrder", JSON.stringify(orderedIds));
+    const serialized = JSON.stringify(orderedIds);
+    if (serialized === lastPersistedOrder) return;
+    lastPersistedOrder = serialized;
+    postToHost({ type: "appearanceSetting", key: "layout.cardOrder", value: serialized });
   }
 
   function isVisible(metric) {
@@ -264,6 +264,9 @@
         : "";
     target.state.textContent = thresholdWarning || metric.state ||
       (metric.available ? "Датчик доступен" : "Нет актуального показания");
+    target.card.title = metric.available && metric.sampledAt
+      ? "Последнее показание: " + new Date(metric.sampledAt).toLocaleString()
+      : (metric.state || "Нет актуального показания");
     target.card.classList.toggle("unavailable", !metric.available);
     target.card.classList.toggle("threshold-alert", belowThreshold || aboveThreshold);
     applyCardFormat(target.card);
@@ -435,6 +438,19 @@
     root.style.setProperty("--panel-opacity", (Number(panel.value) / 100).toFixed(2));
     root.style.setProperty("--cards-opacity", (Number(card.value) / 100).toFixed(2));
     root.style.setProperty("--card-gap", Number(gap.value) + "px");
+
+    if (typeof settings.cardOrder === "string") {
+      try {
+        const parsedOrder = JSON.parse(settings.cardOrder);
+        if (Array.isArray(parsedOrder) && parsedOrder.every(id => typeof id === "string")) {
+          orderedIds = [...new Set(parsedOrder)];
+          lastPersistedOrder = JSON.stringify(orderedIds);
+        }
+      } catch (_) {
+        orderedIds = [];
+        lastPersistedOrder = "";
+      }
+    }
 
     displaySettings.cardFormat = settings.cardFormat || "Авто";
     displaySettings.temperatureUnits = settings.temperatureUnits || "Авто";
