@@ -680,6 +680,15 @@ public partial class WebView2PrototypeWindow : Window
                 icons = settings.GetValueOrDefault("appearance.icons", "Средний"),
                 animations = settings.GetValueOrDefault("appearance.animations", "true"),
                 cardFormat = settings.GetValueOrDefault("cards.format", "Авто"),
+                cardsIcon = !settings.TryGetValue("cards.icon", out var cardsIconValue) ||
+                            !bool.TryParse(cardsIconValue, out var isCardsIconEnabled) || isCardsIconEnabled,
+                cardsTitle = !settings.TryGetValue("cards.title", out var cardsTitleValue) ||
+                             !bool.TryParse(cardsTitleValue, out var isCardsTitleEnabled) || isCardsTitleEnabled,
+                cardsUnit = !settings.TryGetValue("cards.unit", out var cardsUnitValue) ||
+                            !bool.TryParse(cardsUnitValue, out var isCardsUnitEnabled) || isCardsUnitEnabled,
+                cardsGraph = !settings.TryGetValue("cards.graph", out var cardsGraphValue) ||
+                             !bool.TryParse(cardsGraphValue, out var isCardsGraphEnabled) || isCardsGraphEnabled,
+                cardsDensity = settings.GetValueOrDefault("cards.density", "Обычная"),
                 cardsPeriod = settings.GetValueOrDefault("cards.period", "60 секунд"),
                 graphInterval = settings.GetValueOrDefault("performance.graph", "1 секунда"),
                 temperatureUnits = settings.GetValueOrDefault("sensors.units", "Авто"),
