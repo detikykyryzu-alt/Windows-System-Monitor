@@ -116,11 +116,11 @@ public partial class MainWindow : Window
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
-        Dispatcher.BeginInvoke(() =>
+        Dispatcher.BeginInvoke(new Action(() =>
         {
             ApplyAdaptiveBounds(initial: false);
             SaveSettingsIfReady();
-        });
+        }));
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
