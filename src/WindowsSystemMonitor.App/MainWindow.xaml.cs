@@ -216,7 +216,7 @@ public partial class MainWindow : Window
             if (!IsLoaded)
                 return;
 
-            var owner = Application.Current.Windows.OfType<SettingsWindow>().FirstOrDefault() ?? this;
+            Window owner = Application.Current.Windows.OfType<SettingsWindow>().FirstOrDefault() ?? (Window)this;
             var catalogWindow = new SensorCatalogWindow(catalog, ApplySettingsHubValue)
             {
                 Owner = owner
