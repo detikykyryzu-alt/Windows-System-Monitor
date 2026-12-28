@@ -30,7 +30,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         _settings = LoadSettings();
 
-        _settings.HiddenMetricIds = LoadHiddenMetricIds();
+        if (!_settings.HasSensorVisibility)
+        {
+            _settings.HiddenMetricIds = LoadHiddenMetricIds();
+            _settings.HasSensorVisibility = true;
+        }
         foreach (var sensor in DefaultSensorCatalog.Create())
         {
             if (_settings.HiddenMetricIds.Contains(sensor.Id, StringComparer.Ordinal))
@@ -96,6 +100,11 @@ public partial class MainWindow : Window
         Topmost = _settings.Topmost;
         _dragLocked = LoadBooleanSetting("layout.lock") || LoadBooleanSetting("behavior.lockDrag");
         var transparency = Math.Clamp(_settings.Transparency, 0.55, 1.0);
+        var cardOpacity = LoadNumericSetting("appearance.cardOpacity", 100);
+        MetricsList.Opacity = Math.Clamp(cardOpacity / 100d, 0.4, 1.0);
+        ApplyCardStyle(cornerRadius: LoadNumericSetting("appearance.radius", 10),
+            spacing: LoadNumericSetting("layout.spacing", 8),
+            minHeight: LoadNumericSetting("layout.height", 0));
         TransparencySlider.Value = transparency * 100;
         WidgetSurface.Opacity = transparency;
         TransparencyValue.Text = $"{transparency * 100:0}%";
@@ -202,6 +211,7 @@ public partial class MainWindow : Window
         if (descriptor is null)
             return;
 
+        _settings.HasSensorVisibility = true;
         var existing = Metrics.FirstOrDefault(metric => metric.Id == sensorId);
         if (visible && existing is null)
         {
@@ -273,6 +283,23 @@ public partial class MainWindow : Window
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
             return [];
+        }
+    }
+
+    private static double LoadNumericSetting(string key, double fallback)
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "WindowsSystemMonitor", "settings-hub.json");
+        try
+        {
+            if (!File.Exists(path)) return fallback;
+            var values = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path));
+            return values is not null && values.TryGetValue(key, out var value) &&
+                   double.TryParse(value, out var result) ? result : fallback;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return fallback;
         }
     }
 
@@ -452,6 +479,7 @@ public partial class MainWindow : Window
         public double Top { get; set; }
         public double Transparency { get; set; } = 0.92;
         public bool Topmost { get; set; }
+        public bool HasSensorVisibility { get; set; }
         public List<string> HiddenMetricIds { get; set; } = [];
         public List<string> MetricOrder { get; set; } = [];
     }
