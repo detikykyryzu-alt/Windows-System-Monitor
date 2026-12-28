@@ -752,10 +752,10 @@ public partial class WebView2PrototypeWindow : Window
                                !bool.TryParse(sensorSearchValue, out var isSensorSearchEnabled) || isSensorSearchEnabled,
                 sensorCategories = !settings.TryGetValue("sensors.categories", out var sensorCategoriesValue) ||
                                    !bool.TryParse(sensorCategoriesValue, out var isSensorCategoriesEnabled) || isSensorCategoriesEnabled,
-                sensorsThresholdsEnabled = settings.TryGetValue("sensors.thresholds", out var sensorsThresholdsValue) &&
-                                           bool.TryParse(sensorsThresholdsValue, out var areSensorsThresholdsEnabled) && areSensorsThresholdsEnabled,
-                cardsThresholdEnabled = settings.TryGetValue("cards.threshold", out var cardsThresholdValue) &&
-                                        bool.TryParse(cardsThresholdValue, out var areCardsThresholdsEnabled) && areCardsThresholdsEnabled,
+                sensorsThresholdsEnabled = !settings.TryGetValue("sensors.thresholds", out var sensorsThresholdsValue) ||
+                                           !bool.TryParse(sensorsThresholdsValue, out var areSensorsThresholdsEnabled) || areSensorsThresholdsEnabled,
+                cardsThresholdEnabled = !settings.TryGetValue("cards.threshold", out var cardsThresholdValue) ||
+                                        !bool.TryParse(cardsThresholdValue, out var areCardsThresholdsEnabled) || areCardsThresholdsEnabled,
                 cardsPeriod = settings.GetValueOrDefault("cards.period", "60 секунд"),
                 graphInterval = settings.GetValueOrDefault("performance.graph", "1 секунда"),
                 temperatureUnits = settings.GetValueOrDefault("sensors.units", "Авто"),
