@@ -776,8 +776,6 @@ public partial class WebView2PrototypeWindow : Window
                 slowGames = !settings.TryGetValue("behavior.games", out var slowGamesValue) ||
                             !bool.TryParse(slowGamesValue, out var isSlowGamesEnabled) || isSlowGamesEnabled,
                 displayTarget = settings.GetValueOrDefault("display.target", "Основной"),
-                displayProfiles = !settings.TryGetValue("display.profiles", out var displayProfilesValue) ||
-                                  !bool.TryParse(displayProfilesValue, out var isDisplayProfilesEnabled) || isDisplayProfilesEnabled,
                 displayDetect = !settings.TryGetValue("display.detect", out var displayDetectValue) ||
                                 !bool.TryParse(displayDetectValue, out var isDisplayDetectEnabled) || isDisplayDetectEnabled,
                 showUnavailable = !settings.TryGetValue("sensors.unavailable", out var unavailableValue) ||
