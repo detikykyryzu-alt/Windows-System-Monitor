@@ -687,6 +687,7 @@ public partial class WebView2PrototypeWindow : Window
                 value = available ? sample!.Value : "—",
                 unit = available ? sample!.Unit : definition.Unit,
                 state = available ? sample!.State : "Нет актуального показания",
+                sampledAt = available ? sample!.Timestamp.ToString("O") : null,
                 available,
                 visible,
                 thresholdLow = settings.GetValueOrDefault($"sensors.threshold.{definition.Id}.low", ""),
@@ -711,6 +712,7 @@ public partial class WebView2PrototypeWindow : Window
                     value = available ? sample!.Value : "—",
                     unit = available ? sample!.Unit : sensor.Unit,
                     state = available ? sample!.State : "Датчик обнаружен, но показание недоступно",
+                    sampledAt = available ? sample!.Timestamp.ToString("O") : null,
                     available,
                     visible,
                     thresholdLow = settings.GetValueOrDefault($"sensors.threshold.{sensor.Id}.low", ""),
@@ -728,6 +730,7 @@ public partial class WebView2PrototypeWindow : Window
             providerStatus = hardwareEnabled ? telemetry.HardwareProviderStatus : "Аппаратный источник отключён настройкой",
             settings = new
             {
+                cardOrder = settings.GetValueOrDefault("layout.cardOrder", "[]"),
                 panelOpacity = settings.GetValueOrDefault("appearance.panelOpacity", "92"),
                 cardOpacity = settings.GetValueOrDefault("appearance.cardOpacity", "100"),
                 spacing = settings.GetValueOrDefault("layout.spacing", "8"),
@@ -920,6 +923,11 @@ public partial class WebView2PrototypeWindow : Window
                              int.TryParse(value, out var spacing))
                     {
                         SaveSettingsHubValue(key, Math.Clamp(spacing, 0, 32).ToString());
+                    }
+                    else if (key == "layout.cardOrder" && IsValidCardOrder(value))
+                    {
+                        SaveSettingsHubValue(key, value);
+                        PublishSamples();
                     }
                     else if (key == "cards.format" && value is "Авто" or "Число" or "График")
                     {
@@ -1150,10 +1158,26 @@ public partial class WebView2PrototypeWindow : Window
 
         try
         {
-            var imported = JsonSerializer.Deserialize<Dictionary<string, string>>(
-                File.ReadAllText(dialog.FileName));
-            if (imported is null)
-                throw new JsonException("Файл не содержит настроек.");
+            var fileInfo = new FileInfo(dialog.FileName);
+            if (fileInfo.Length > 256 * 1024)
+                throw new JsonException("Файл настроек превышает допустимый размер 256 КБ.");
+
+            using var importedDocument = JsonDocument.Parse(File.ReadAllText(dialog.FileName));
+            if (importedDocument.RootElement.ValueKind != JsonValueKind.Object ||
+                importedDocument.RootElement.EnumerateObject().Count() > 512)
+                throw new JsonException("Ожидается JSON-объект не более чем с 512 параметрами.");
+
+            var imported = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var property in importedDocument.RootElement.EnumerateObject())
+            {
+                if (!IsAllowedSettingsKey(property.Name) ||
+                    property.Value.ValueKind != JsonValueKind.String)
+                    throw new JsonException("Файл содержит неизвестный параметр или значение неверного типа.");
+                var settingValue = property.Value.GetString() ?? "";
+                if (property.Name.Length > 160 || settingValue.Length > 2048)
+                    throw new JsonException("Имя или значение параметра превышает допустимую длину.");
+                imported[property.Name] = settingValue;
+            }
 
             SaveSettingsHubValues(imported);
             foreach (var pair in imported)
@@ -1165,6 +1189,49 @@ public partial class WebView2PrototypeWindow : Window
         {
             MessageBox.Show(this, "Не удалось импортировать настройки: " + error.Message,
                 "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private static bool IsAllowedSettingsKey(string key) =>
+        key.StartsWith("general.", StringComparison.Ordinal) ||
+        key.StartsWith("appearance.", StringComparison.Ordinal) ||
+        key.StartsWith("cards.", StringComparison.Ordinal) ||
+        key.StartsWith("behavior.", StringComparison.Ordinal) ||
+        key.StartsWith("layout.", StringComparison.Ordinal) ||
+        key.StartsWith("display.", StringComparison.Ordinal) ||
+        key.StartsWith("performance.", StringComparison.Ordinal) ||
+        key.StartsWith("diagnostics.", StringComparison.Ordinal) ||
+        key.StartsWith("sensors.", StringComparison.Ordinal) ||
+        key.StartsWith("updates.", StringComparison.Ordinal);
+
+    private bool IsValidCardOrder(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json) || json.Length > 64 * 1024)
+            return false;
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Array ||
+                document.RootElement.GetArrayLength() > 1024)
+                return false;
+            var knownIds = DefaultSensorCatalog.Create().Select(sensor => sensor.Id)
+                .Concat(telemetry?.SensorCatalog.Select(sensor => sensor.Id) ?? [])
+                .ToHashSet(StringComparer.Ordinal);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in document.RootElement.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.String)
+                    return false;
+                var id = item.GetString();
+                if (string.IsNullOrWhiteSpace(id) || id.Length > 256 ||
+                    !knownIds.Contains(id) || !seen.Add(id))
+                    return false;
+            }
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
         }
     }
 
