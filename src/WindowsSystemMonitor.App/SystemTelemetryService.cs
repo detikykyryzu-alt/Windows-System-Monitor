@@ -9,6 +9,7 @@ public sealed record MetricSample(string Value, string Unit, string State);
 public sealed class SystemTelemetryService : IDisposable
 {
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly HardwareSensorService hardware = new();
     private ulong previousIdle;
     private ulong previousKernel;
     private ulong previousUser;
@@ -35,7 +36,11 @@ public sealed class SystemTelemetryService : IDisposable
         timer.Start();
     }
 
-    public void Dispose() => timer.Stop();
+    public void Dispose()
+    {
+        timer.Stop();
+        hardware.Dispose();
+    }
 
     private void Poll()
     {
@@ -43,6 +48,10 @@ public sealed class SystemTelemetryService : IDisposable
         AddCpuLoad(samples);
         AddMemory(samples);
         AddNetwork(samples);
+
+        foreach (var sample in hardware.ReadSamples())
+            samples[sample.Key] = sample;
+
         SamplesUpdated?.Invoke(samples);
     }
 
