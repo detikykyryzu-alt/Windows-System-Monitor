@@ -27,7 +27,7 @@ public sealed class SettingsWindow : Window
     {
         "appearance.animations",
         "layout.mode", "layout.free",
-        "sensors.source", "sensors.units",
+        "sensors.source",
         "sensors.thresholds",
         "cards.format", "cards.threshold",
         "display.target", "display.profiles", "display.dpi", "display.portrait",
@@ -236,7 +236,7 @@ public sealed class SettingsWindow : Window
             Choice("sensors.source","Источник датчиков","LibreHardwareMonitor","Основной аппаратный источник — LibreHardwareMonitor; Windows API используется для системных счётчиков.","LibreHardwareMonitor","Windows API"),
             Check("sensors.unavailable","Показывать недоступные датчики","true","Показывать причину отсутствия."),
             Check("sensors.search","Поиск по названию и категории","true","Фильтр каталога."),
-            Check("sensors.units","Настройка единиц и точности","true","Единицы измерения и формат."),
+            Choice("sensors.units","Единицы температуры","Авто","Преобразование температурных датчиков.","Авто","Цельсий","Фаренгейт","Кельвин"),
             Check("sensors.thresholds","Предупреждения и пороги","true","Пользовательские границы."),
             Check("sensors.categories","Категории CPU/GPU/RAM/SSD/сеть/охлаждение","true","Фильтры категорий.")]),
         new("Карточки","Содержимое и индивидуальное оформление метрик.",[
