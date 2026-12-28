@@ -81,6 +81,8 @@ public partial class MainWindow : Window
             ApplyResponsiveLayout();
             SaveSettingsIfReady();
         };
+        WidgetSurface.MouseEnter += (_, _) => ApplyHoverBehavior(true);
+        WidgetSurface.MouseLeave += (_, _) => ApplyHoverBehavior(false);
         LocationChanged += (_, _) => SaveSettingsIfReady();
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
@@ -123,6 +125,12 @@ public partial class MainWindow : Window
         var unitSize = (9d + scale) * fontScale;
         var chartHeight = 13d + scale * 5d;
         var cardPadding = 7d + scale * 4d;
+        var contentAlignment = LoadStringSetting("layout.align", "По центру") switch
+        {
+            "Слева" => TextAlignment.Left,
+            "Справа" => TextAlignment.Right,
+            _ => TextAlignment.Center
+        };
 
         foreach (var text in FindVisualChildren<TextBlock>(MetricsList))
         {
@@ -134,6 +142,13 @@ public partial class MainWindow : Window
                 case "MetricValue": text.FontSize = valueSize; break;
                 case "MetricUnit": text.FontSize = unitSize; break;
                 case "MetricIcon": text.FontSize = 17d * iconScale; break;
+                case "MetricName":
+                case "MetricCategory":
+                case "MetricState":
+                case "MetricValue":
+                case "MetricUnit":
+                    text.TextAlignment = contentAlignment;
+                    break;
             }
         }
 
@@ -202,6 +217,7 @@ public partial class MainWindow : Window
             minHeight: LoadNumericSetting("layout.height", 92));
         ApplyTheme(LoadStringSetting("appearance.theme", "Тёмная"), LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
         ApplyCardContentSettings();
+        ApplyResizeSetting(LoadBooleanSetting("layout.resize", fallback: true));
         var borderAlpha = (byte)Math.Clamp(LoadNumericSetting("appearance.border", 45) * 2.2, 0, 220);
         WidgetSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(borderAlpha, 84, 100, 130));
         ApplyPanelSideAndOffset();
@@ -352,6 +368,19 @@ public partial class MainWindow : Window
     }
 
 
+
+    private void ApplyResizeSetting(bool enabled)
+    {
+        ResizeMode = enabled ? ResizeMode.CanResizeWithGrip : ResizeMode.NoResize;
+    }
+
+    private void ApplyHoverBehavior(bool hovered)
+    {
+        var behavior = LoadStringSetting("behavior.hover", "Без изменений");
+        var factor = behavior == "Снижать прозрачность" && hovered ? 0.72d : 1d;
+        WidgetSurface.Opacity = Math.Clamp(_settings.Transparency * factor, 0.4, 1d);
+    }
+
     private void ApplyPanelSideAndOffset()
     {
         var side = LoadStringSetting("layout.side", "Справа");
@@ -465,6 +494,10 @@ public partial class MainWindow : Window
         {
             ApplyResponsiveLayout();
         }
+        else if (key == "behavior.hover")
+        {
+            ApplyHoverBehavior(WidgetSurface.IsMouseOver);
+        }
         else if (key is "cards.icon" or "cards.title" or "cards.unit" or "cards.graph")
         {
             ApplyCardContentSettings();
@@ -498,6 +531,14 @@ public partial class MainWindow : Window
         else if (key is "layout.side" or "layout.offset")
         {
             ApplyPanelSideAndOffset();
+        }
+        else if (key == "layout.resize" && bool.TryParse(value, out var allowResize))
+        {
+            ApplyResizeSetting(allowResize);
+        }
+        else if (key == "layout.align")
+        {
+            ApplyResponsiveLayout();
         }
         else if (key == "performance.interval" && _telemetry is not null)
         {
