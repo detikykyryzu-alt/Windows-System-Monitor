@@ -40,7 +40,7 @@
                     <TextBlock Text="Windows 11" FontSize="10"
                                Foreground="{StaticResource SecondaryText}" Margin="0,2,0,0"/>
                 </StackPanel>
-                <Button Grid.Column="1" Content="⚙" FontSize="19"
+                <Button x:Name="SettingsButton" Grid.Column="1" Content="⚙" FontSize="19"
                         Width="32" Height="32" Padding="0"
                         Background="#2634485E" Foreground="#DCE6F4"
                         BorderBrush="#40536A88" BorderThickness="1"
