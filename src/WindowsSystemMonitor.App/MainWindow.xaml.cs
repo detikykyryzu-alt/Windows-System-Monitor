@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _fullscreenWatcher = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _hiddenForFullscreen;
     private bool _telemetryPausedForFullscreen;
+    private bool _autoGameProfileActive;
     private const int GlobalHotkeyId = 0x4B41;
     private const int WmHotkey = 0x0312;
     private const uint ModControl = 0x0002;
@@ -453,6 +454,18 @@ public partial class MainWindow : Window
             ShowWidget();
         }
 
+        var autoProfile = LoadBooleanSetting("profiles.auto", fallback: false);
+        if (autoProfile && fullscreen && !_autoGameProfileActive)
+        {
+            ApplyBuiltInProfile("Игровой");
+            _autoGameProfileActive = true;
+        }
+        else if ((!autoProfile || !fullscreen) && _autoGameProfileActive)
+        {
+            ApplyBuiltInProfile("Рабочий стол");
+            _autoGameProfileActive = false;
+        }
+
         var pausePolling = fullscreen && LoadBooleanSetting("behavior.pause", fallback: false);
         if (pausePolling && !_telemetryPausedForFullscreen)
         {
@@ -622,7 +635,7 @@ public partial class MainWindow : Window
         {
             ApplyHoverBehavior(WidgetSurface.IsMouseOver);
         }
-        else if (key is "behavior.fullscreen" or "behavior.games" or "behavior.pause" or "behavior.wake")
+        else if (key is "behavior.fullscreen" or "behavior.games" or "behavior.pause" or "behavior.wake" or "profiles.auto")
         {
             UpdateFullscreenBehavior();
         }
