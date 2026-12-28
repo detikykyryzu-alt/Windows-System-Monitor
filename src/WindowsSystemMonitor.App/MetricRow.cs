@@ -11,10 +11,12 @@ namespace WindowsSystemMonitor.App;
 
 public sealed class MetricRow(string id, string name, string category, string unit) : INotifyPropertyChanged
 {
-    private const int HistoryCapacity = 24;
+    private TimeSpan historyPeriod = TimeSpan.FromSeconds(60);
+    private TimeSpan sampleInterval = TimeSpan.FromSeconds(1);
+    private DateTimeOffset? lastGraphSample;
     private string value = "—";
     private string state = "Источник данных ещё не подключён";
-    private readonly Queue<double> history = new();
+    private readonly Queue<(DateTimeOffset Timestamp, double Value)> history = new();
 
     public string Id { get; } = id;
     public string Name { get; } = name;
@@ -46,6 +48,14 @@ public sealed class MetricRow(string id, string name, string category, string un
     };
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    public void SetHistoryConfiguration(TimeSpan period, TimeSpan interval)
+    {
+        historyPeriod = TimeSpan.FromSeconds(Math.Clamp(period.TotalSeconds, 10, 3600));
+        sampleInterval = TimeSpan.FromMilliseconds(Math.Clamp(interval.TotalMilliseconds, 250, 10000));
+        TrimHistory(DateTimeOffset.UtcNow);
+        RefreshTrend();
+    }
+
     public void Update(MetricSample sample)
     {
         Value = sample.Value;
@@ -55,11 +65,23 @@ public sealed class MetricRow(string id, string name, string category, string un
         {
             if (double.IsFinite(numeric))
             {
-                history.Enqueue(numeric);
-                while (history.Count > HistoryCapacity) history.Dequeue();
+                var now = DateTimeOffset.UtcNow;
+                if (lastGraphSample is not null && now - lastGraphSample.Value < sampleInterval)
+                    return;
+
+                lastGraphSample = now;
+                history.Enqueue((now, numeric));
+                TrimHistory(now);
                 RefreshTrend();
             }
         }
+    }
+
+    private void TrimHistory(DateTimeOffset now)
+    {
+        var cutoff = now - historyPeriod;
+        while (history.Count > 0 && history.Peek().Timestamp < cutoff)
+            history.Dequeue();
     }
 
     public void MarkUnavailable(string reason = "Датчик не обнаружен или временно недоступен")
@@ -67,13 +89,14 @@ public sealed class MetricRow(string id, string name, string category, string un
         Value = "—";
         State = reason;
         history.Clear();
+        lastGraphSample = null;
         TrendPoints = [];
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TrendPoints)));
     }
 
     private void RefreshTrend()
     {
-        var values = history.ToArray();
+        var values = history.Select(point => point.Value).ToArray();
         if (values.Length < 2) return;
         var min = values.Min();
         var max = values.Max();
