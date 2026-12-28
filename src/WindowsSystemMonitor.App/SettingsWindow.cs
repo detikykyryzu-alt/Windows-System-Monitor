@@ -29,9 +29,9 @@ public sealed class SettingsWindow : Window
         "layout.mode", "layout.free",
         "sensors.source", "sensors.unavailable", "sensors.units",
         "sensors.thresholds", "sensors.categories",
-        "cards.format", "cards.period", "cards.threshold",
+        "cards.format", "cards.threshold",
         "display.target", "display.profiles", "display.dpi", "display.portrait",
-        "performance.perSensor", "performance.graph", "performance.hidden",
+        "performance.perSensor", "performance.hidden",
         "performance.budget",
         "diagnostics.log", "diagnostics.approval"
     };
