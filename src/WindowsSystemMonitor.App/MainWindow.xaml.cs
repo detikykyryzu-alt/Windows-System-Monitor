@@ -1102,8 +1102,12 @@ public partial class MainWindow : Window
         var added = false;
         foreach (var sensor in _telemetry.SensorCatalog)
         {
-            if (!visibility.TryGetValue($"sensors.visible.{sensor.Id}", out var saved) ||
-                !bool.TryParse(saved, out var isVisible) || !isVisible ||
+            var isFan = sensor.SensorType.Equals("Fan", StringComparison.OrdinalIgnoreCase);
+            var hasVisibilitySetting = visibility.TryGetValue($"sensors.visible.{sensor.Id}", out var saved) &&
+                                       bool.TryParse(saved, out var isVisible);
+            // Every detected fan gets its own named card by default. Other optional
+            // hardware sensors remain opt-in through the sensor catalog.
+            if ((hasVisibilitySetting ? !isVisible : !isFan) ||
                 Metrics.Any(metric => metric.Id == sensor.Id))
                 continue;
 
