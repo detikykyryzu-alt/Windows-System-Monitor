@@ -1101,11 +1101,13 @@ public partial class WebView2PrototypeWindow : Window
                 architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
                 displays = GetDisplayOptions(),
                 settings = LoadSettingsHub(),
-                sensors = telemetry?.SensorCatalog.Select(sensor => new
-                {
-                    sensor.Id, sensor.DisplayName, sensor.HardwareName, sensor.SensorType,
-                    sensor.Category, sensor.Unit
-                }).ToArray() ?? Array.Empty<object>(),
+                sensors = telemetry is null
+                    ? Array.Empty<object>()
+                    : telemetry.SensorCatalog.Select(sensor => (object)new
+                    {
+                        sensor.Id, sensor.DisplayName, sensor.HardwareName, sensor.SensorType,
+                        sensor.Category, sensor.Unit
+                    }).ToArray(),
                 latestSamples
             };
             File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(report,
