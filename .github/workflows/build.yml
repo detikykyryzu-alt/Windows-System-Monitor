@@ -109,11 +109,24 @@ jobs:
           $uninstall = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "Uninstaller exited with code $($uninstall.ExitCode)." }
           if (Test-Path $appExe) { throw "Application files remain after uninstall." }
-          if (!(Test-Path $settingsMarker)) { throw "User settings were removed by the uninstaller." }
+          if (!(Test-Path $settingsMarker)) { throw "User settings were removed by the default uninstaller path." }
           $startup = Get-ItemProperty -Path $runKey -Name "WindowsSystemMonitor" -ErrorAction SilentlyContinue
           if ($null -ne $startup) { throw "Autostart registry entry remains after uninstall." }
-          Remove-Item -Path $settingsMarker -Force
-          if ((Get-ChildItem $settingsRoot -Force | Measure-Object).Count -eq 0) { Remove-Item $settingsRoot -Force }
+
+          # Reinstall and verify the explicit purge option used by the interactive prompt.
+          $install = Start-Process -FilePath $installer -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-") -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Second installer run exited with code $($install.ExitCode)." }
+          New-Item -ItemType Directory -Force -Path $settingsRoot | Out-Null
+          Set-Content -Path $settingsMarker -Value "remove-user-settings-test"
+          $localDataRoot = Join-Path $env:LOCALAPPDATA "WindowsSystemMonitor"
+          New-Item -ItemType Directory -Force -Path $localDataRoot | Out-Null
+          Set-Content -Path (Join-Path $localDataRoot "uninstaller-purge-test.txt") -Value "remove-user-data-test"
+          $installDir = Join-Path $env:ProgramFiles "Windows System Monitor"
+          $uninstaller = Join-Path $installDir "unins000.exe"
+          $purge = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/PURGEUSERDATA") -Wait -PassThru
+          if ($purge.ExitCode -ne 0) { throw "Purge uninstall exited with code $($purge.ExitCode)." }
+          if (Test-Path $settingsRoot) { throw "Roaming user settings remain after explicit purge." }
+          if (Test-Path $localDataRoot) { throw "Local user data/logs remain after explicit purge." }
 
       - name: Upload CI artifacts
         uses: actions/upload-artifact@v4
