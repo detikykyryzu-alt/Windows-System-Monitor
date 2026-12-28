@@ -72,10 +72,10 @@
   }
 
   function normalizeOrder() {
-    const available = allMetrics.filter(isVisible).map(metric => metric.id);
-    const availableSet = new Set(available);
-    orderedIds = orderedIds.filter(id => availableSet.has(id));
-    for (const id of available) {
+    const knownIds = allMetrics.map(metric => metric.id);
+    const knownSet = new Set(knownIds);
+    orderedIds = orderedIds.filter(id => knownSet.has(id));
+    for (const id of knownIds) {
       if (!orderedIds.includes(id)) orderedIds.push(id);
     }
     saveOrder();
