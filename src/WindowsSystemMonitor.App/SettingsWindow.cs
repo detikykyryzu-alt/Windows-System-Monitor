@@ -100,7 +100,10 @@ public sealed class SettingsWindow : Window
     private void Set(Item item,string value)
     {
         values[item.Key]=value;
-        try { Directory.CreateDirectory(Path.GetDirectoryName(PathName)!); File.WriteAllText(PathName,JsonSerializer.Serialize(values,new JsonSerializerOptions{WriteIndented=true})); status.Text="Сохранено"; changed?.Invoke(item.Key,value); }
+        try { Directory.CreateDirectory(Path.GetDirectoryName(PathName)!); File.WriteAllText(PathName,JsonSerializer.Serialize(values,new JsonSerializerOptions{WriteIndented=true})); status.Text="Сохранено"; changed?.Invoke(item.Key,value);
+            var refreshed = Load();
+            values.Clear();
+            foreach (var pair in refreshed) values[pair.Key] = pair.Value; }
         catch(IOException){status.Text="Не удалось сохранить настройки: ошибка файла.";}
         catch(UnauthorizedAccessException){status.Text="Нет доступа для сохранения настроек.";}
     }
