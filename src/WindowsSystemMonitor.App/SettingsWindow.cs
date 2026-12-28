@@ -21,6 +21,23 @@ public sealed class SettingsWindow : Window
     private static Item Check(string k,string n,string d,string note)=>new(k,n,"check",d,note);
     private static Item Choice(string k,string n,string d,string note,params string[] opts)=>new(k,n,"choice",d,note,opts);
     private static Item Range(string k,string n,string d,string note,double min,double max,string suffix="")=>new(k,n,"range",d,note,null,min,max,suffix);
+    // Keep unimplemented preferences visible in the approved settings structure, but
+    // disable them until their behavior is wired to a real application subsystem.
+    private static readonly HashSet<string> PendingSettings = new(StringComparer.Ordinal)
+    {
+        "general.login", "general.resetConfirm", "appearance.animations",
+        "layout.mode", "layout.free", "layout.workarea",
+        "sensors.source", "sensors.unavailable", "sensors.search", "sensors.units",
+        "sensors.thresholds", "sensors.categories",
+        "cards.format", "cards.period", "cards.threshold",
+        "display.detect", "display.target", "display.profiles", "display.dpi",
+        "display.workarea", "display.portrait", "display.reflow",
+        "performance.perSensor", "performance.graph", "performance.hidden",
+        "performance.fullscreen", "performance.budget",
+        "profiles.reset",
+        "diagnostics.providers", "diagnostics.hardware", "diagnostics.sensors",
+        "diagnostics.errors", "diagnostics.log", "diagnostics.approval"
+    };
     private readonly Section[] sections;
 
     public SettingsWindow(double opacity, Action<string,string>? onChanged=null)
@@ -73,11 +90,17 @@ public sealed class SettingsWindow : Window
         {
             var row=new DockPanel();
             var text=new StackPanel(); text.Children.Add(new TextBlock{Text=item.Name,FontWeight=FontWeights.SemiBold});
-            text.Children.Add(new TextBlock{Text=item.Note,Foreground=Brush("#98A4B9"),FontSize=11,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,10,0)});
-            row.Children.Add(text); var control=ControlFor(item); DockPanel.SetDock(control,Dock.Right); row.Children.Add(control);
+            var note = PendingSettings.Contains(item.Key)
+                ? item.Note + " • Пока не реализовано — параметр отключён."
+                : item.Note;
+            text.Children.Add(new TextBlock{Text=note,Foreground=Brush("#98A4B9"),FontSize=11,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,10,0)});
+            row.Children.Add(text);
+            var control=ControlFor(item);
+            if (PendingSettings.Contains(item.Key)) control.IsEnabled = false;
+            DockPanel.SetDock(control,Dock.Right); row.Children.Add(control);
             page.Children.Add(new Border{Tag=$"{item.Name} {item.Note} {item.Key}",Background=Brush("#191F2D"),BorderBrush=Brush("#303B50"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(14),Margin=new Thickness(0,0,0,9),Child=row});
         }
-        page.Children.Add(new TextBlock{Text="Изменения сохраняются автоматически. Функции, ожидающие подключения системного модуля, пока сохраняются как предпочтения.",Foreground=Brush("#8998B2"),FontSize=11,Margin=new Thickness(0,8,0,0)});
+        page.Children.Add(new TextBlock{Text="Изменения активных параметров сохраняются автоматически. Отключённые пункты будут включены после реализации и проверки соответствующей функции.",Foreground=Brush("#8998B2"),FontSize=11,Margin=new Thickness(0,8,0,0)});
     }
 
     private FrameworkElement ControlFor(Item item)
