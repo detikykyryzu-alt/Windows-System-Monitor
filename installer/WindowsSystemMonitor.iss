@@ -3,7 +3,7 @@
   #define AppVersion "0.1.0"
 #endif
 #define AppExe "WindowsSystemMonitor.exe"
-#define WebView2Installer "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+#define WebView2Installer "MicrosoftEdgeWebView2Bootstrapper.exe"
 
 [Setup]
 AppId={{A4B18C4D-5E9A-4F3B-9B4B-9A9D3C9E51A7}
@@ -46,13 +46,50 @@ Name: "{autodesktop}\Windows System Monitor"; Filename: "{app}\{#AppExe}"; Tasks
 Filename: "{sys}\reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v ""WindowsSystemMonitor"" /f"; Flags: runhidden; RunOnceId: "RemoveWindowsSystemMonitorStartup"
 
 [Run]
-Filename: "{tmp}\{#WebView2Installer}"; Parameters: "/silent /install"; StatusMsg: "Установка встроенного Microsoft Edge WebView2 Runtime..."; Flags: waituntilterminated
+Filename: "{tmp}\{#WebView2Installer}"; Parameters: "/silent /install"; StatusMsg: "Проверка и установка Microsoft Edge WebView2 Runtime..."; Flags: waituntilterminated; Check: not IsWebView2RuntimeInstalled
 Filename: "{app}\{#AppExe}"; Description: "Запустить Windows System Monitor"; Flags: postinstall nowait skipifsilent
 
 
 [Code]
 var
   RemoveUserData: Boolean;
+
+function HasWebView2InDirectory(const Root: String): Boolean;
+var
+  FindRec: TFindRec;
+  VersionPath: String;
+begin
+  Result := False;
+  if not DirExists(Root) then
+    Exit;
+  if FindFirst(Root + '\*', FindRec) then
+  begin
+    try
+      repeat
+        if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and
+           (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+        begin
+          VersionPath := Root + '\' + FindRec.Name;
+          if FileExists(VersionPath + '\msedgewebview2.exe') then
+          begin
+            Result := True;
+            Exit;
+          end;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+end;
+
+function IsWebView2RuntimeInstalled: Boolean;
+begin
+  Result :=
+    HasWebView2InDirectory(ExpandConstant('{pf32}\Microsoft\EdgeWebView\Application')) or
+    HasWebView2InDirectory(ExpandConstant('{pf}\Microsoft\EdgeWebView\Application')) or
+    HasWebView2InDirectory(ExpandConstant('{localappdata}\Microsoft\EdgeWebView\Application'));
+end;
 
 function HasPurgeUserDataSwitch: Boolean;
 var
