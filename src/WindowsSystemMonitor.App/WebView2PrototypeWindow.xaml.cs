@@ -194,6 +194,12 @@ public partial class WebView2PrototypeWindow : Window
             type = "telemetry",
             metrics,
             providerStatus = hardwareEnabled ? telemetry.HardwareProviderStatus : "Аппаратный источник отключён настройкой",
+            settings = new
+            {
+                panelOpacity = settings.GetValueOrDefault("appearance.panelOpacity", "82"),
+                cardOpacity = settings.GetValueOrDefault("appearance.cardOpacity", "62"),
+                spacing = settings.GetValueOrDefault("layout.spacing", "7")
+            },
             updatedAt = DateTimeOffset.Now
         }));
     }
