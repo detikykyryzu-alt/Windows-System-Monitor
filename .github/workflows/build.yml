@@ -89,47 +89,69 @@ jobs:
           Copy-Item "dist\WindowsSystemMonitor-Setup-win-x64.exe" "WindowsSystemMonitor-Setup-win-x64.exe"
           $hash = (Get-FileHash "WindowsSystemMonitor-Setup-win-x64.exe" -Algorithm SHA256).Hash.ToLower()
           "$hash  WindowsSystemMonitor-Setup-win-x64.exe" | Out-File -Encoding ascii "WindowsSystemMonitor-Setup-win-x64.exe.sha256"
-      - name: Smoke-test installer and uninstaller
+          if ($env:GITHUB_REF_TYPE -eq "tag") { $expectedVersion = $env:GITHUB_REF_NAME.TrimStart("v") } else { $expectedVersion = "0.1.0-ci.$env:GITHUB_RUN_NUMBER" }
+          "EXPECTED_APP_VERSION=$expectedVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Build previous-version installer for upgrade test
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=0.0.1" "/O$env:RUNNER_TEMP" "/FWindowsSystemMonitor-Previous-Setup" "installer\WindowsSystemMonitor.iss"
+          if (!(Test-Path (Join-Path $env:RUNNER_TEMP "WindowsSystemMonitor-Previous-Setup.exe"))) { throw "Previous-version test installer was not created." }
+
+      - name: Smoke-test upgrade, uninstall and user-data preservation
         shell: pwsh
         run: |
           $settingsRoot = Join-Path $env:APPDATA "WindowsSystemMonitor"
-          New-Item -ItemType Directory -Force -Path $settingsRoot | Out-Null
+          $localDataRoot = Join-Path $env:LOCALAPPDATA "WindowsSystemMonitor"
           $settingsMarker = Join-Path $settingsRoot "installer-preservation-test.txt"
-          Set-Content -Path $settingsMarker -Value "preserve-user-settings"
+          $localMarker = Join-Path $localDataRoot "local-data-preservation-test.txt"
           $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
-          New-Item -Path $runKey -Force | Out-Null
-          New-ItemProperty -Path $runKey -Name "WindowsSystemMonitor" -Value '"C:\test\WindowsSystemMonitor.exe"' -PropertyType String -Force | Out-Null
-
-          $installer = Resolve-Path "WindowsSystemMonitor-Setup-win-x64.exe"
-          $install = Start-Process -FilePath $installer -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-") -Wait -PassThru
-          if ($install.ExitCode -ne 0) { throw "Installer exited with code $($install.ExitCode)." }
-
           $installDir = Join-Path $env:ProgramFiles "Windows System Monitor"
           $appExe = Join-Path $installDir "WindowsSystemMonitor.exe"
           $uninstaller = Join-Path $installDir "unins000.exe"
-          if (!(Test-Path $appExe)) { throw "Installed application EXE was not found." }
-          if (!(Test-Path $uninstaller)) { throw "Uninstaller was not found." }
+          $uninstallKey = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A4B18C4D-5E9A-4F3B-9B4B-9A9D3C9E51A7}_is1"
+          $silentArgs = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-")
+
+          # Install an older build first, then seed realistic user data and a stale app file.
+          $previousInstaller = Join-Path $env:RUNNER_TEMP "WindowsSystemMonitor-Previous-Setup.exe"
+          $install = Start-Process -FilePath $previousInstaller -ArgumentList $silentArgs -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Previous-version installer exited with code $($install.ExitCode)." }
+          $oldVersion = Get-ItemProperty -Path $uninstallKey -ErrorAction Stop
+          if ($oldVersion.DisplayVersion -ne "0.0.1") { throw "Previous version was not registered correctly." }
+          New-Item -ItemType Directory -Force -Path $settingsRoot, $localDataRoot | Out-Null
+          Set-Content -Path $settingsMarker -Value "preserve-user-settings"
+          Set-Content -Path $localMarker -Value "preserve-user-data"
+          Set-Content -Path (Join-Path $installDir "legacy-upgrade-marker.txt") -Value "must-be-replaced"
+
+          # Upgrade in place with the new installer; do not uninstall manually.
+          $installer = (Resolve-Path "WindowsSystemMonitor-Setup-win-x64.exe").Path
+          $upgrade = Start-Process -FilePath $installer -ArgumentList $silentArgs -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "In-place upgrade exited with code $($upgrade.ExitCode)." }
+          if (!(Test-Path $appExe)) { throw "Application EXE is missing after upgrade." }
+          if (!(Test-Path $uninstaller)) { throw "Uninstaller is missing after upgrade." }
+          if (Test-Path (Join-Path $installDir "legacy-upgrade-marker.txt")) { throw "Stale files from the previous installation remain after upgrade." }
+          if (!(Test-Path $settingsMarker) -or (Get-Content $settingsMarker -Raw).Trim() -ne "preserve-user-settings") { throw "Roaming user settings were not preserved during upgrade." }
+          if (!(Test-Path $localMarker) -or (Get-Content $localMarker -Raw).Trim() -ne "preserve-user-data") { throw "Local user data was not preserved during upgrade." }
+          $newVersion = Get-ItemProperty -Path $uninstallKey -ErrorAction Stop
+          if ($newVersion.DisplayVersion -ne $env:EXPECTED_APP_VERSION) { throw "Installed version '$($newVersion.DisplayVersion)' does not match expected '$env:EXPECTED_APP_VERSION'." }
+          $uninstallEntries = @(Get-ChildItem "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall" | Where-Object { (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName -eq "Windows System Monitor" })
+          if ($uninstallEntries.Count -ne 1) { throw "Expected exactly one Windows System Monitor uninstall entry after upgrade; found $($uninstallEntries.Count)." }
+
           $webViewRuntime = Join-Path ${env:ProgramFiles(x86)} "Microsoft\EdgeWebView\Application"
           if (!(Test-Path $webViewRuntime) -or !(Get-ChildItem $webViewRuntime -Filter "msedgewebview2.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1)) { throw "Bundled WebView2 Runtime was not installed by setup." }
 
+          # Normal uninstall removes program files but preserves both user-data locations.
           $uninstall = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "Uninstaller exited with code $($uninstall.ExitCode)." }
           if (Test-Path $appExe) { throw "Application files remain after uninstall." }
-          if (!(Test-Path $settingsMarker)) { throw "User settings were removed by the default uninstaller path." }
+          if (!(Test-Path $settingsMarker) -or !(Test-Path $localMarker)) { throw "Default uninstall unexpectedly removed user data." }
           $startup = Get-ItemProperty -Path $runKey -Name "WindowsSystemMonitor" -ErrorAction SilentlyContinue
           if ($null -ne $startup) { throw "Autostart registry entry remains after uninstall." }
 
-          # Reinstall and verify the explicit purge option used by the interactive prompt.
-          $install = Start-Process -FilePath $installer -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-") -Wait -PassThru
-          if ($install.ExitCode -ne 0) { throw "Second installer run exited with code $($install.ExitCode)." }
-          New-Item -ItemType Directory -Force -Path $settingsRoot | Out-Null
-          Set-Content -Path $settingsMarker -Value "remove-user-settings-test"
-          $localDataRoot = Join-Path $env:LOCALAPPDATA "WindowsSystemMonitor"
-          New-Item -ItemType Directory -Force -Path $localDataRoot | Out-Null
-          Set-Content -Path (Join-Path $localDataRoot "uninstaller-purge-test.txt") -Value "remove-user-data-test"
-          $installDir = Join-Path $env:ProgramFiles "Windows System Monitor"
-          $uninstaller = Join-Path $installDir "unins000.exe"
-          $purge = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/PURGEUSERDATA") -Wait -PassThru
+          # Reinstall and verify the explicit purge option removes user data only when requested.
+          $install = Start-Process -FilePath $installer -ArgumentList $silentArgs -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Reinstall before purge test exited with code $($install.ExitCode)." }
+          $purge = Start-Process -FilePath (Join-Path $installDir "unins000.exe") -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/PURGEUSERDATA") -Wait -PassThru
           if ($purge.ExitCode -ne 0) { throw "Purge uninstall exited with code $($purge.ExitCode)." }
           if (Test-Path $settingsRoot) { throw "Roaming user settings remain after explicit purge." }
           if (Test-Path $localDataRoot) { throw "Local user data/logs remain after explicit purge." }
