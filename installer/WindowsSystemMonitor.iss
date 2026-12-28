@@ -26,7 +26,7 @@ RestartApplications=no
 ArchitecturesInstallIn64BitMode=x64
 SetupLogging=yes
 ; The app and installer require elevation for full LibreHardwareMonitor sensor access.
-; User settings under %APPDATA% are intentionally preserved on uninstall.
+; User data is preserved by default. The uninstaller offers an explicit cleanup prompt.
 
 [Languages]
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
@@ -48,3 +48,52 @@ Filename: "{sys}\reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows
 [Run]
 Filename: "{tmp}\{#WebView2Installer}"; Parameters: "/silent /install"; StatusMsg: "Установка встроенного Microsoft Edge WebView2 Runtime..."; Flags: waituntilterminated
 Filename: "{app}\{#AppExe}"; Description: "Запустить Windows System Monitor"; Flags: postinstall nowait skipifsilent
+
+
+[Code]
+var
+  RemoveUserData: Boolean;
+
+function HasPurgeUserDataSwitch: Boolean;
+var
+  I: Integer;
+  Arg: String;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+  begin
+    Arg := Uppercase(ParamStr(I));
+    if (Arg = '/PURGEUSERDATA') or (Arg = '-PURGEUSERDATA') then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  Result := True;
+  RemoveUserData := False;
+
+  if UninstallSilent then
+  begin
+    RemoveUserData := HasPurgeUserDataSwitch;
+  end
+  else
+  begin
+    RemoveUserData := MsgBox(
+      'Удалить пользовательские настройки, сохранённую конфигурацию и журналы Windows System Monitor?' + #13#10 + #13#10 +
+      'Если выбрать «Нет», настройки и журналы останутся на этом компьютере.',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usPostUninstall) and RemoveUserData then
+  begin
+    DelTree(ExpandConstant('{userappdata}\\WindowsSystemMonitor'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\\WindowsSystemMonitor'), True, True, True);
+  end;
+end;
