@@ -239,6 +239,14 @@ public partial class WebView2PrototypeWindow : Window
 
     private void RestoreWindowBounds()
     {
+        var appSettings = LoadSettingsHub();
+        if (appSettings.TryGetValue("general.restore", out var restoreValue) &&
+            bool.TryParse(restoreValue, out var restoreEnabled) && !restoreEnabled)
+        {
+            ApplyDisplayTarget();
+            return;
+        }
+
         try
         {
             if (!File.Exists(BoundsPath))
@@ -991,6 +999,17 @@ public partial class WebView2PrototypeWindow : Window
                 SetTrayIcon(bool.TryParse(value, out var trayEnabled) && trayEnabled);
                 break;
 
+            case "general.start":
+                ApplyStartupSetting(bool.TryParse(value, out var startupEnabled) && startupEnabled);
+                break;
+
+            case "general.restore":
+                if (!bool.TryParse(value, out var restoreGeometry) || restoreGeometry)
+                    RestoreWindowBounds();
+                else
+                    ApplyDisplayTarget();
+                break;
+
             case "performance.interval":
                 telemetry?.SetInterval(TimeSpan.FromMilliseconds(ReadPollingInterval(settings)));
                 break;
@@ -1004,6 +1023,39 @@ public partial class WebView2PrototypeWindow : Window
         }
 
         PublishSamples();
+    }
+
+    private static void ApplyStartupSetting(bool enabled)
+    {
+        var executable = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(executable))
+            return;
+
+        try
+        {
+            using var runKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(
+                @"Software\\Microsoft\\Windows\\CurrentVersion\\Run", writable: true);
+            if (runKey is null)
+                return;
+
+            if (enabled)
+            {
+                var settings = LoadSettingsHub();
+                var showAfterLogin = !settings.TryGetValue("general.login", out var loginValue) ||
+                                     !bool.TryParse(loginValue, out var show) || show;
+                var arguments = showAfterLogin ? "--webview2-prototype" : "--start-hidden --webview2-prototype";
+                runKey.SetValue("WindowsSystemMonitor", $"\\\"{executable}\\\" {arguments}");
+            }
+            else
+            {
+                runKey.DeleteValue("WindowsSystemMonitor", throwOnMissingValue: false);
+            }
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            MessageBox.Show("Не удалось изменить автозапуск текущего пользователя: " + error.Message,
+                "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void SetTrayIcon(bool enabled)
