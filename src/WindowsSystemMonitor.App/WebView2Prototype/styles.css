@@ -2,12 +2,13 @@
   color-scheme: dark;
   --panel-opacity: .92;
   --cards-opacity: 1;
-  --card-gap: 7px;
+  --card-gap: 8px;
   --accent: #8faeff;
   --accent-violet: #b09bff;
   --text: #f2f5ff;
   --muted: #9caac1;
   --line: rgba(177, 198, 235, .17);
+  --panel-background: var(--panel-background);
   --card-radius: 10px;
   --panel-radius: 17px;
   --border-alpha: .45;
@@ -15,8 +16,6 @@
   --font-scale: 1;
   --icon-scale: 1;
   --motion-duration: .16s;
-  --accent: #8faeff;
-  --accent-violet: #b09bff;
 }
 * { box-sizing: border-box; }
 html, body { width: 100%; min-width: 260px; min-height: 100%; margin: 0; }
@@ -73,7 +72,7 @@ body {
 .settings-panel {
   margin: 0 0 9px;
   padding: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(177, 198, 235, var(--border-alpha));
   border-radius: calc(var(--card-radius) + 1px);
   background: rgba(21, 30, 48, .97);
   box-shadow: 0 10px 28px rgba(0,0,0,.2);
@@ -151,7 +150,7 @@ body {
   min-height: 61px;
   gap: 7px;
   padding: 8px 9px;
-  border: 1px solid rgba(171, 193, 229, .18);
+  border: 1px solid rgba(171, 193, 229, var(--border-alpha));
   border-radius: var(--card-radius);
   background: rgba(39, 52, 76, .62);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
