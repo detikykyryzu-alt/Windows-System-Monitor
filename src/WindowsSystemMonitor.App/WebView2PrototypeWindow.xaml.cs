@@ -299,9 +299,9 @@ public partial class WebView2PrototypeWindow : Window
             providerStatus = hardwareEnabled ? telemetry.HardwareProviderStatus : "Аппаратный источник отключён настройкой",
             settings = new
             {
-                panelOpacity = settings.GetValueOrDefault("appearance.panelOpacity", "82"),
-                cardOpacity = settings.GetValueOrDefault("appearance.cardOpacity", "62"),
-                spacing = settings.GetValueOrDefault("layout.spacing", "7"),
+                panelOpacity = settings.GetValueOrDefault("appearance.panelOpacity", "92"),
+                cardOpacity = settings.GetValueOrDefault("appearance.cardOpacity", "100"),
+                spacing = settings.GetValueOrDefault("layout.spacing", "8"),
                 cardFormat = settings.GetValueOrDefault("cards.format", "Авто"),
                 temperatureUnits = settings.GetValueOrDefault("sensors.units", "Авто"),
                 showUnavailable = !settings.TryGetValue("sensors.unavailable", out var unavailableValue) ||
