@@ -410,10 +410,38 @@ public partial class WebView2PrototypeWindow : Window
     private void ApplyPhysicalBounds(Forms.Screen screen, DisplayBoundsProfile profile)
     {
         var area = screen.WorkingArea;
-        var width = Math.Clamp(profile.Width, 240, Math.Max(240, area.Width - 16));
-        var height = Math.Clamp(profile.Height, 320, Math.Max(320, area.Height - 16));
+        var (scaleX, scaleY) = GetDpiScale(screen);
+        var minWidth = (int)Math.Ceiling(MinWidth * scaleX);
+        var minHeight = (int)Math.Ceiling(MinHeight * scaleY);
+        var width = Math.Clamp(profile.Width, minWidth, Math.Max(minWidth, area.Width - 16));
+        var height = Math.Clamp(profile.Height, minHeight, Math.Max(minHeight, area.Height - 16));
         var left = Math.Clamp(profile.Left, area.Left + 8, Math.Max(area.Left + 8, area.Right - width - 8));
         var top = Math.Clamp(profile.Top, area.Top + 8, Math.Max(area.Top + 8, area.Bottom - height - 8));
+        SetPhysicalBounds(left, top, width, height);
+    }
+
+    private void ApplyDefaultPlacement(Forms.Screen screen)
+    {
+        var area = screen.WorkingArea;
+        var (scaleX, scaleY) = GetDpiScale(screen);
+        var minWidth = (int)Math.Ceiling(MinWidth * scaleX);
+        var minHeight = (int)Math.Ceiling(MinHeight * scaleY);
+        var width = Math.Clamp((int)Math.Round(Width * scaleX), minWidth, Math.Max(minWidth, area.Width - 16));
+        var height = Math.Clamp((int)Math.Round(Height * scaleY), minHeight, Math.Max(minHeight, area.Height - 16));
+        var settings = LoadSettingsHub();
+        var offsetDip = settings.TryGetValue("layout.offset", out var offsetText) &&
+                        double.TryParse(offsetText, System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out var parsedOffset)
+            ? Math.Clamp(parsedOffset, 0, 120)
+            : 18;
+        var offset = (int)Math.Round(offsetDip * scaleX);
+        var side = settings.GetValueOrDefault("layout.side", "Справа");
+        var left = side == "Слева"
+            ? area.Left + offset
+            : side == "Свободно"
+                ? area.Left + (area.Width - width) / 2
+                : area.Right - width - offset;
+        var top = area.Top + Math.Max(8, (area.Height - height) / 2);
         SetPhysicalBounds(left, top, width, height);
     }
 
@@ -434,24 +462,7 @@ public partial class WebView2PrototypeWindow : Window
             }
         }
 
-        var area = screen.WorkingArea;
-        var (scaleX, scaleY) = GetDpiScale(screen);
-        var width = Math.Clamp((int)Math.Round(Width * scaleX), 240, Math.Max(240, area.Width - 16));
-        var height = Math.Clamp((int)Math.Round(Height * scaleY), 320, Math.Max(320, area.Height - 16));
-        var settings = LoadSettingsHub();
-        var offsetDip = settings.TryGetValue("layout.offset", out var offsetText) &&
-                        double.TryParse(offsetText, System.Globalization.NumberStyles.Float,
-                            System.Globalization.CultureInfo.InvariantCulture, out var parsedOffset)
-            ? Math.Clamp(parsedOffset, 0, 120)
-            : 18;
-        var offset = (int)Math.Round(offsetDip * scaleX);
-        var left = settings.GetValueOrDefault("layout.side", "Справа") == "Слева"
-            ? area.Left + offset
-            : settings.GetValueOrDefault("layout.side", "Справа") == "Свободно"
-                ? area.Left + (area.Width - width) / 2
-                : area.Right - width - offset;
-        var top = area.Top + Math.Max(8, (area.Height - height) / 2);
-        SetPhysicalBounds(left, top, width, height);
+        ApplyDefaultPlacement(screen);
     }
 
     private void SaveCurrentDisplayProfileIfEnabled()
@@ -477,15 +488,21 @@ public partial class WebView2PrototypeWindow : Window
         .OrderBy(screen => screen.DeviceName, StringComparer.OrdinalIgnoreCase)
         .Select(screen => $"{screen.DeviceName}:{screen.Bounds}:{screen.WorkingArea}:{screen.Primary}"));
 
-    private object[] GetDisplayOptions() => Forms.Screen.AllScreens
-        .OrderByDescending(screen => screen.Primary)
-        .ThenBy(screen => screen.DeviceName, StringComparer.OrdinalIgnoreCase)
-        .Select((screen, index) => (object)new
-        {
-            deviceName = screen.DeviceName,
-            label = $"Экран {index + 1}{(screen.Primary ? " (основной)" : "")} — {screen.Bounds.Width}×{screen.Bounds.Height}",
-            primary = screen.Primary
-        }).ToArray();
+    private object[] GetDisplayOptions()
+    {
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var currentDevice = hwnd == IntPtr.Zero ? "" : Forms.Screen.FromHandle(hwnd).DeviceName;
+        return Forms.Screen.AllScreens
+            .OrderByDescending(screen => screen.Primary)
+            .ThenBy(screen => screen.DeviceName, StringComparer.OrdinalIgnoreCase)
+            .Select((screen, index) => (object)new
+            {
+                deviceName = screen.DeviceName,
+                label = $"Экран {index + 1}{(screen.Primary ? " (основной)" : "")}{(screen.DeviceName == currentDevice ? " (текущий)" : "")} — {screen.Bounds.Width}×{screen.Bounds.Height}",
+                primary = screen.Primary,
+                current = screen.DeviceName == currentDevice
+            }).ToArray();
+    }
 
     private void RefreshDisplayConfiguration()
     {
@@ -948,21 +965,13 @@ public partial class WebView2PrototypeWindow : Window
 
     private void ApplyPlacementSettings()
     {
-        var settings = LoadSettingsHub();
-        var workArea = SystemParameters.WorkArea;
-        var side = settings.GetValueOrDefault("layout.side", "Справа");
-        var offset = settings.TryGetValue("layout.offset", out var value) &&
-                     double.TryParse(value, System.Globalization.NumberStyles.Float,
-                         System.Globalization.CultureInfo.InvariantCulture, out var parsed)
-            ? Math.Clamp(parsed, 0, 120)
-            : 18;
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var screen = hwnd == IntPtr.Zero ? ResolveTargetScreen() : Forms.Screen.FromHandle(hwnd);
+        if (screen is null)
+            return;
 
-        if (side == "Слева")
-            Left = workArea.Left + offset;
-        else if (side == "Справа")
-            Left = workArea.Right - Width - offset;
-
-        Top = Math.Clamp(Top, workArea.Top + 8, Math.Max(workArea.Top + 8, workArea.Bottom - Height - 8));
+        ApplyDefaultPlacement(screen);
+        ScheduleBoundsSave();
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
