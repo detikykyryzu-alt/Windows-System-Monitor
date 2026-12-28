@@ -57,6 +57,14 @@ public partial class WebView2PrototypeWindow : Window
             Browser.CoreWebView2.Settings.AreDevToolsEnabled = false;
             Browser.CoreWebView2.Settings.IsStatusBarEnabled = false;
             Browser.CoreWebView2.Settings.IsZoomControlEnabled = false;
+            Browser.CoreWebView2.NavigationStarting += (_, args) =>
+            {
+                if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var target) ||
+                    target.Scheme != Uri.UriSchemeHttps ||
+                    !target.Host.Equals("monitor.local", StringComparison.OrdinalIgnoreCase))
+                    args.Cancel = true;
+            };
+            Browser.CoreWebView2.NewWindowRequested += (_, args) => args.Handled = true;
             Browser.CoreWebView2.WebMessageReceived += Browser_WebMessageReceived;
             Browser.CoreWebView2.NavigationCompleted += (_, args) =>
             {
