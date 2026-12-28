@@ -27,8 +27,6 @@ public sealed class SettingsWindow : Window
     private static readonly HashSet<string> PendingSettings = new(StringComparer.Ordinal)
     {
         "layout.mode",
-        "sensors.thresholds",
-        "cards.threshold",
         "display.dpi", "display.portrait",
         "performance.perSensor", "performance.hidden"
     };
