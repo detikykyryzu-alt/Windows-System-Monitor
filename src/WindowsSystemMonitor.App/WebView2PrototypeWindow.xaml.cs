@@ -314,6 +314,8 @@ public partial class WebView2PrototypeWindow : Window
                 icons = settings.GetValueOrDefault("appearance.icons", "Средний"),
                 animations = settings.GetValueOrDefault("appearance.animations", "true"),
                 cardFormat = settings.GetValueOrDefault("cards.format", "Авто"),
+                cardsPeriod = settings.GetValueOrDefault("cards.period", "60 секунд"),
+                graphInterval = settings.GetValueOrDefault("performance.graph", "1 секунда"),
                 temperatureUnits = settings.GetValueOrDefault("sensors.units", "Авто"),
                 showUnavailable = !settings.TryGetValue("sensors.unavailable", out var unavailableValue) ||
                                   !bool.TryParse(unavailableValue, out var showUnavailableValue) || showUnavailableValue,
@@ -402,6 +404,16 @@ public partial class WebView2PrototypeWindow : Window
                         SaveSettingsHubValue(key, Math.Clamp(spacing, 0, 32).ToString());
                     }
                     else if (key == "cards.format" && value is "Авто" or "Число" or "График")
+                    {
+                        SaveSettingsHubValue(key, value);
+                        PublishSamples();
+                    }
+                    else if (key == "cards.period" && (value is "30 секунд" or "60 секунд" or "5 минут" or "15 минут"))
+                    {
+                        SaveSettingsHubValue(key, value);
+                        PublishSamples();
+                    }
+                    else if (key == "performance.graph" && (value is "500 мс" or "1 секунда" or "2 секунды" or "5 секунд"))
                     {
                         SaveSettingsHubValue(key, value);
                         PublishSamples();
