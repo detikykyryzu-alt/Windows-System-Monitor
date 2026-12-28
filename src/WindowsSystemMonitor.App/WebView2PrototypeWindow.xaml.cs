@@ -548,6 +548,11 @@ public partial class WebView2PrototypeWindow : Window
 
     private static int ReadPollingInterval(IReadOnlyDictionary<string, string> settings)
     {
+        var budget = settings.GetValueOrDefault("performance.budget", "Сбалансированный");
+        if (budget == "Экономичный") return 5000;
+        if (budget == "Сбалансированный") return 1000;
+        if (budget == "Высокая частота") return 500;
+
         if (!settings.TryGetValue("performance.interval", out var value))
             return 1000;
         return value switch
@@ -1003,6 +1008,12 @@ public partial class WebView2PrototypeWindow : Window
                 ApplyStartupSetting(bool.TryParse(value, out var startupEnabled) && startupEnabled);
                 break;
 
+            case "general.login":
+                if (settings.TryGetValue("general.start", out var startValue) &&
+                    bool.TryParse(startValue, out var startupIsEnabled) && startupIsEnabled)
+                    ApplyStartupSetting(true);
+                break;
+
             case "general.restore":
                 if (!bool.TryParse(value, out var restoreGeometry) || restoreGeometry)
                     RestoreWindowBounds();
@@ -1011,6 +1022,11 @@ public partial class WebView2PrototypeWindow : Window
                 break;
 
             case "performance.interval":
+                SaveSettingsHubValue("performance.budget", "Пользовательский");
+                telemetry?.SetInterval(TimeSpan.FromMilliseconds(ReadPollingInterval(LoadSettingsHub())));
+                break;
+
+            case "performance.budget":
                 telemetry?.SetInterval(TimeSpan.FromMilliseconds(ReadPollingInterval(settings)));
                 break;
 
