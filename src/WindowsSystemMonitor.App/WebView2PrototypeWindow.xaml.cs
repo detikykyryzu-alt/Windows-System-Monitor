@@ -59,6 +59,7 @@ public partial class WebView2PrototypeWindow : Window
             Browser.Source = new Uri("https://monitor.local/index.html");
 
             var settings = LoadSettingsHub();
+            ApplyInitialPlacement(settings);
             hardwareEnabled = !settings.TryGetValue("sensors.source", out var source) ||
                               !string.Equals(source, "Windows API", StringComparison.OrdinalIgnoreCase);
 
@@ -77,6 +78,27 @@ public partial class WebView2PrototypeWindow : Window
                 "WebView2 — прототип", MessageBoxButton.OK, MessageBoxImage.Error);
             Close();
         }
+    }
+
+    private void ApplyInitialPlacement(IReadOnlyDictionary<string, string> settings)
+    {
+        Topmost = settings.TryGetValue("behavior.topmost", out var topmostValue) &&
+                  bool.TryParse(topmostValue, out var topmost) && topmost;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        var workArea = SystemParameters.WorkArea;
+        var side = settings.GetValueOrDefault("layout.side", "Справа");
+        var offset = settings.TryGetValue("layout.offset", out var offsetValue) &&
+                     double.TryParse(offsetValue, System.Globalization.NumberStyles.Float,
+                         System.Globalization.CultureInfo.InvariantCulture, out var parsedOffset)
+            ? Math.Clamp(parsedOffset, 0, 120)
+            : 18;
+        Left = side switch
+        {
+            "Слева" => workArea.Left + offset,
+            "Свободно" => workArea.Left + (workArea.Width - Width) / 2,
+            _ => workArea.Right - Width - offset
+        };
+        Top = workArea.Top + Math.Max(8, (workArea.Height - Height) / 2);
     }
 
     private static int ReadPollingInterval(IReadOnlyDictionary<string, string> settings)
