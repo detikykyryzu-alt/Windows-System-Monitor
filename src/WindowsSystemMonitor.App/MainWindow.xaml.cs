@@ -166,10 +166,7 @@ public partial class MainWindow : Window
         ApplyTheme(LoadStringSetting("appearance.theme", "Тёмная"), LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
         var borderAlpha = (byte)Math.Clamp(LoadNumericSetting("appearance.border", 45) * 2.2, 0, 220);
         WidgetSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(borderAlpha, 84, 100, 130));
-        var preferredSide = LoadStringSetting("layout.side", "");
-        var preferredWorkArea = MonitorWorkArea.GetFor(this);
-        if (preferredSide == "Слева") Left = preferredWorkArea.Left + 18;
-        else if (preferredSide == "Справа") Left = preferredWorkArea.Right - Width - 18;
+        ApplyPanelSideAndOffset();
         WidgetSurface.Opacity = transparency;
     }
 
@@ -261,6 +258,51 @@ public partial class MainWindow : Window
         }
     }
 
+
+    private void ApplyPanelSideAndOffset()
+    {
+        var side = LoadStringSetting("layout.side", "Справа");
+        if (side == "Свободно")
+            return;
+
+        var area = MonitorWorkArea.GetFor(this);
+        var offset = Math.Clamp(LoadNumericSetting("layout.offset", 18), 0, 120);
+        if (side == "Слева")
+            Left = area.Left + offset;
+        else
+            Left = area.Right - Width - offset;
+
+        SaveSettingsIfReady();
+    }
+
+    private void ApplyStartupSetting(bool enabled)
+    {
+        const string runKeyPath = @"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+        const string valueName = "WindowsSystemMonitor";
+        try
+        {
+            using var runKey = Registry.CurrentUser.CreateSubKey(runKeyPath, writable: true)
+                ?? throw new InvalidOperationException("Не удалось открыть раздел автозапуска текущего пользователя.");
+
+            if (enabled)
+            {
+                var executablePath = Environment.ProcessPath;
+                if (string.IsNullOrWhiteSpace(executablePath))
+                    throw new InvalidOperationException("Не удалось определить путь к исполняемому файлу приложения.");
+                runKey.SetValue(valueName, $"\\\"{executablePath}\\\"");
+            }
+            else
+            {
+                runKey.DeleteValue(valueName, throwOnMissingValue: false);
+            }
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or IOException or InvalidOperationException)
+        {
+            MessageBox.Show(this, "Не удалось изменить автозапуск: " + error.Message,
+                "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void ApplySettingsHubValue(string key, string value)
     {
         if (key == "appearance.panelOpacity" && double.TryParse(value, out var opacity))
@@ -274,6 +316,10 @@ public partial class MainWindow : Window
             Topmost = topmost;
             _settings.Topmost = topmost;
             SaveSettings();
+        }
+        else if (key == "general.start" && bool.TryParse(value, out var startWithWindows))
+        {
+            ApplyStartupSetting(startWithWindows);
         }
         else if (key.StartsWith("sensors.visible.", StringComparison.Ordinal) &&
                  bool.TryParse(value, out var visible))
@@ -329,11 +375,9 @@ public partial class MainWindow : Window
         {
             _dragLocked = locked || LoadBooleanSetting(key == "layout.lock" ? "behavior.lockDrag" : "layout.lock");
         }
-        else if (key == "layout.side")
+        else if (key is "layout.side" or "layout.offset")
         {
-            var area = MonitorWorkArea.GetFor(this);
-            Left = value == "Слева" ? area.Left + 18 : area.Right - Width - 18;
-            SaveSettingsIfReady();
+            ApplyPanelSideAndOffset();
         }
         else if (key == "performance.interval" && _telemetry is not null)
         {
