@@ -77,6 +77,12 @@ public sealed class SettingsWindow : Window
     private FrameworkElement ControlFor(Item item)
     {
         values.TryGetValue(item.Key,out var current); current??=item.Default;
+        if(item.Kind=="action")
+        {
+            var button = new Button { Content=item.Name, MinWidth=150, Padding=new Thickness(9,6,9,6), Margin=new Thickness(4,0,0,0) };
+            button.Click += (_,_) => RunAction(item);
+            return button;
+        }
         if(item.Kind=="check")
         {
             var c=new CheckBox{IsChecked=bool.TryParse(current,out var b)&&b,MinWidth=120,VerticalAlignment=VerticalAlignment.Center};
@@ -95,6 +101,15 @@ public sealed class SettingsWindow : Window
             return new StackPanel{Orientation=Orientation.Horizontal,Children={slider,label}};
         }
         var input=new TextBox{Text=current,Width=150,Padding=new Thickness(5)}; input.LostFocus+=(_,_)=>Set(item,input.Text); return input;
+    }
+
+    private void RunAction(Item item)
+    {
+        changed?.Invoke(item.Key, "execute");
+        status.Text = "Действие передано";
+        var refreshed = Load();
+        values.Clear();
+        foreach (var pair in refreshed) values[pair.Key] = pair.Value;
     }
 
     private void Set(Item item,string value)
@@ -190,7 +205,9 @@ public sealed class SettingsWindow : Window
         new("Профили","Рабочие, игровые и пользовательские наборы.",[
             Choice("profiles.active","Активный профиль","Рабочий стол","Выбранный профиль.","Рабочий стол","Игровой","Компактный","Расширенный мониторинг"),
             Check("profiles.auto","Автопереключение профиля","false","Переключение по сценарию."),
-            Check("profiles.transfer","Импорт и экспорт","true","Перенос пользовательских профилей."),
+            new Item("profiles.export","Экспортировать настройки","action","","Сохранить параметры в JSON-файл."),
+            new Item("profiles.import","Импортировать настройки","action","","Загрузить параметры из JSON-файла."),
+            new Item("profiles.resetNow","Сбросить настройки профиля","action","","Вернуть настройки виджета по умолчанию."),
             Check("profiles.reset","Подтверждать сброс профиля","true","Подтверждение операции.")]),
         new("Диагностика","Источники, оборудование, ошибки и журнал.",[
             Check("diagnostics.providers","Статус источников данных","true","Состояние провайдеров."),
