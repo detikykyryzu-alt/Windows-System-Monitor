@@ -156,7 +156,9 @@ public partial class MainWindow : Window
 
     private void RestoreWindowSettings()
     {
-        if (_settings.Width > 0 && _settings.Height > 0)
+        var restoreGeometry = bool.TryParse(LoadStringSetting("general.restore", "true"), out var restoreValue)
+            ? restoreValue : true;
+        if (restoreGeometry && _settings.Width > 0 && _settings.Height > 0)
         {
             // Restore the saved location first so the helper resolves the target monitor,
             // then clamp dimensions and position to that monitor's usable work area.
@@ -166,6 +168,10 @@ public partial class MainWindow : Window
             Width = Math.Clamp(_settings.Width, MinWidth, Math.Max(MinWidth, workArea.Width - 16));
             Height = Math.Clamp(_settings.Height, MinHeight, Math.Max(MinHeight, workArea.Height - 16));
             ApplyAdaptiveBounds(initial: false);
+        }
+        else if (!restoreGeometry)
+        {
+            ApplyAdaptiveBounds(initial: true);
         }
 
         Topmost = _settings.Topmost;
@@ -334,6 +340,16 @@ public partial class MainWindow : Window
         else if (key == "general.start" && bool.TryParse(value, out var startWithWindows))
         {
             ApplyStartupSetting(startWithWindows);
+        }
+        else if (key == "general.restore" && bool.TryParse(value, out var restoreGeometry))
+        {
+            if (restoreGeometry)
+                RestoreWindowSettings();
+            else
+            {
+                ApplyAdaptiveBounds(initial: true);
+                SaveSettingsIfReady();
+            }
         }
         else if (key.StartsWith("sensors.visible.", StringComparison.Ordinal) &&
                  bool.TryParse(value, out var visible))
