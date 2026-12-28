@@ -26,8 +26,11 @@ public sealed class SettingsWindow : Window
     public SettingsWindow(double opacity, Action<string,string>? onChanged=null)
     {
         changed=onChanged; values=Load(); sections=Build();
-        sections[3] = sections[3] with { Items = sections[3].Items.Concat(DefaultSensorCatalog.Create().Select(sensor =>
-            Check($"sensors.visible.{sensor.Id}", sensor.DisplayName, "true", $"Показывать карточку • {sensor.Unit}"))).ToArray() };
+        sections[3] = sections[3] with { Items = sections[3].Items
+            .Concat(DefaultSensorCatalog.Create().Select(sensor =>
+                Check($"sensors.visible.{sensor.Id}", sensor.DisplayName, "true", $"Показывать карточку • {sensor.Unit}")))
+            .Append(new Item("sensors.openCatalog", "Открыть полный каталог датчиков", "action", "", "Показать все датчики, обнаруженные LibreHardwareMonitor, и выбрать показатели для ленты."))
+            .ToArray() };
         values.TryAdd("appearance.panelOpacity",Math.Round(opacity*100).ToString());
         Title="Настройки Windows System Monitor"; Width=980; Height=700; MinWidth=760; MinHeight=540;
         WindowStartupLocation=WindowStartupLocation.CenterOwner; Background=Brush("#10131B"); Foreground=Brush("#F2F3FA");
