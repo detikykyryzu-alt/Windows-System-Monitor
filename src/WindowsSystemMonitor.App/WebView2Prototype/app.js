@@ -45,6 +45,7 @@
   let catalogSignature = "";
   let settingsApplied = false;
   let catalogVisible = false;
+  let displayOptionsSignature = "";
 
   function postToHost(message) {
     if (window.chrome && window.chrome.webview)
@@ -413,13 +414,18 @@
   function updateDisplayControls(displays, settings) {
     const select = document.getElementById("displayTarget");
     const items = Array.isArray(displays) ? displays : [];
+    const signature = items.map(display =>
+      [display.deviceName, display.label, display.primary, display.current].join(":")).join("|");
     const previous = select.value;
-    select.replaceChildren();
-    for (const display of items) {
-      const option = document.createElement("option");
-      option.value = display.deviceName;
-      option.textContent = display.label;
-      select.appendChild(option);
+    if (signature !== displayOptionsSignature) {
+      select.replaceChildren();
+      for (const display of items) {
+        const option = document.createElement("option");
+        option.value = display.deviceName;
+        option.textContent = display.label;
+        select.appendChild(option);
+      }
+      displayOptionsSignature = signature;
     }
     if (items.length === 0) {
       const option = document.createElement("option");
