@@ -1077,7 +1077,7 @@ public partial class WebView2PrototypeWindow : Window
                           System.Globalization.CultureInfo.InvariantCulture, out var parsedOpacity)
             ? Math.Clamp(parsedOpacity / 100d, 0.55, 1d)
             : 0.92;
-        var window = new SettingsWindow(opacity, ApplySettingsHubChange) { Owner = this };
+        var window = new SettingsWindow(opacity, ApplySettingsHubChange, supportsWebView2Capabilities: true) { Owner = this };
         window.ShowDialog();
         PublishSamples();
     }
