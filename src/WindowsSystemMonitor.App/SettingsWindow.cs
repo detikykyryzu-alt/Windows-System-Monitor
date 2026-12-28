@@ -131,7 +131,7 @@ public sealed class SettingsWindow : Window
         changed?.Invoke(item.Key, "execute");
         if (item.Key == "profiles.resetNow")
         {
-            Close();
+            // Keep the settings window open when the user cancels the confirmation.
             return;
         }
         status.Text = "Действие передано";
