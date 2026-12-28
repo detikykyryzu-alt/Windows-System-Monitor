@@ -115,8 +115,8 @@ public sealed class HardwareSensorService : IDisposable
                               sensor.Name.Contains("D3D", StringComparison.OrdinalIgnoreCase)))
                         gpuLoads.Add(value);
                     else if (isGpu && sensor.Name.Contains("memory", StringComparison.OrdinalIgnoreCase) &&
-                             (sensorType == "Data" || sensorType == "SmallData"))
-                        gpuMemoryGb.Add(sensorType == "SmallData" ? value : value / 1_073_741_824f);
+                             sensorType == "Data")
+                        gpuMemoryGb.Add(value / 1_073_741_824f);
 
                     if (isStorage && sensorType == "Temperature")
                         storageTemperatures.Add(value);
@@ -181,7 +181,6 @@ public sealed class HardwareSensorService : IDisposable
         "Flow" => "л/ч",
         "Factor" => "×",
         "Data" => "Б",
-        "SmallData" => "ГБ",
         "Throughput" => "Б/с",
         "TimeSpan" => "с",
         "Timing" => "нс",
