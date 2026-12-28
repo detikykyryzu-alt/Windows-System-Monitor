@@ -34,7 +34,8 @@ public sealed class HardwareSensorService : IDisposable
             IsStorageEnabled = true,
             IsNetworkEnabled = true,
             IsBatteryEnabled = true,
-            IsPsuEnabled = true
+            IsPsuEnabled = true,
+            IsPowerMonitorEnabled = true
         };
 
         try
@@ -165,6 +166,7 @@ public sealed class HardwareSensorService : IDisposable
         "network" => "Сеть",
         "battery" => "Батарея",
         "psu" => "Блок питания",
+        "powermonitor" => "Монитор питания",
         _ => "Оборудование"
     };
 
