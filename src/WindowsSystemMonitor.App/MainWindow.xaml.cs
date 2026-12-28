@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Polyline = System.Windows.Shapes.Polyline;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
@@ -31,6 +32,9 @@ public partial class MainWindow : Window
     private IntPtr _windowHandle;
     private HwndSource? _windowSource;
     private bool _hotkeyRegistered;
+    private readonly DispatcherTimer _fullscreenWatcher = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool _hiddenForFullscreen;
+    private bool _telemetryPausedForFullscreen;
     private const int GlobalHotkeyId = 0x4B41;
     private const int WmHotkey = 0x0312;
     private const uint ModControl = 0x0002;
@@ -84,6 +88,8 @@ public partial class MainWindow : Window
             };
             _telemetry.SetInterval(TimeSpan.FromMilliseconds(interval));
             _telemetry.Start();
+            _fullscreenWatcher.Start();
+            UpdateFullscreenBehavior();
         };
         SizeChanged += (_, _) =>
         {
@@ -98,13 +104,16 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             SaveSettings();
+            _fullscreenWatcher.Stop();
             _telemetry?.Dispose();
             SetTrayIcon(false);
             ApplyHotkeySetting("Отключены");
             _windowSource?.RemoveHook(WindowMessageHook);
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         };
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
     }
 
     private void ApplyResponsiveLayout()
@@ -426,6 +435,59 @@ public partial class MainWindow : Window
     }
 
 
+
+
+    private void UpdateFullscreenBehavior()
+    {
+        var fullscreen = MonitorWorkArea.IsForegroundFullscreen(this);
+        var hideInFullscreen = fullscreen && LoadBooleanSetting("behavior.fullscreen", fallback: true);
+
+        if (hideInFullscreen && IsVisible)
+        {
+            _hiddenForFullscreen = true;
+            Hide();
+        }
+        else if (!hideInFullscreen && _hiddenForFullscreen)
+        {
+            _hiddenForFullscreen = false;
+            ShowWidget();
+        }
+
+        var pausePolling = fullscreen && LoadBooleanSetting("behavior.pause", fallback: false);
+        if (pausePolling && !_telemetryPausedForFullscreen)
+        {
+            _telemetry?.Pause();
+            _telemetryPausedForFullscreen = true;
+        }
+        else if (!pausePolling && _telemetryPausedForFullscreen)
+        {
+            _telemetry?.Resume();
+            _telemetryPausedForFullscreen = false;
+        }
+
+        if (_telemetry is not null)
+        {
+            var configured = LoadStringSetting("performance.interval", "1000 мс");
+            var normalInterval = int.TryParse(configured.Split(' ')[0], out var parsed)
+                ? Math.Clamp(parsed, 250, 10000) : 1000;
+            var slowForGames = fullscreen && LoadBooleanSetting("behavior.games", fallback: true);
+            _telemetry.SetInterval(TimeSpan.FromMilliseconds(slowForGames
+                ? Math.Max(normalInterval, 5000) : normalInterval));
+        }
+    }
+
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode != PowerModes.Resume || !LoadBooleanSetting("behavior.wake", fallback: true))
+            return;
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _telemetry?.Resume();
+            _telemetryPausedForFullscreen = false;
+            UpdateFullscreenBehavior();
+        }));
+    }
 
     private void ApplyResizeSetting(bool enabled)
     {
