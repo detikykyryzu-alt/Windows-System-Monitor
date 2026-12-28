@@ -8,6 +8,7 @@
     <AssemblyName>WindowsSystemMonitor</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\WindowsSystemMonitor.Core\WindowsSystemMonitor.Core.csproj" />
+    <ProjectReference Include="..\\WindowsSystemMonitor.Core\\WindowsSystemMonitor.Core.csproj" />
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
   </ItemGroup>
 </Project>
