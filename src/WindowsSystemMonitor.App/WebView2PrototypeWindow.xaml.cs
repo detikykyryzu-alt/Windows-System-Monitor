@@ -310,14 +310,6 @@ public partial class WebView2PrototypeWindow : Window
                 font = settings.GetValueOrDefault("appearance.font", "Средний"),
                 icons = settings.GetValueOrDefault("appearance.icons", "Средний"),
                 animations = settings.GetValueOrDefault("appearance.animations", "true"),
-                theme = settings.GetValueOrDefault("appearance.theme", "Тёмная"),
-                accent = settings.GetValueOrDefault("appearance.accent", "Сине-фиолетовый"),
-                material = settings.GetValueOrDefault("appearance.material", "Полупрозрачный"),
-                radius = settings.GetValueOrDefault("appearance.radius", "10"),
-                border = settings.GetValueOrDefault("appearance.border", "45"),
-                font = settings.GetValueOrDefault("appearance.font", "Средний"),
-                icons = settings.GetValueOrDefault("appearance.icons", "Средний"),
-                animations = settings.GetValueOrDefault("appearance.animations", "true"),
                 cardFormat = settings.GetValueOrDefault("cards.format", "Авто"),
                 temperatureUnits = settings.GetValueOrDefault("sensors.units", "Авто"),
                 showUnavailable = !settings.TryGetValue("sensors.unavailable", out var unavailableValue) ||
@@ -419,42 +411,6 @@ public partial class WebView2PrototypeWindow : Window
                     else if (key == "sensors.unavailable" && bool.TryParse(value, out var showUnavailable))
                     {
                         SaveSettingsHubValue(key, showUnavailable.ToString());
-                        PublishSamples();
-                    }
-                    else if (key == "appearance.theme" && (value is "Тёмная" or "Светлая" or "Системная"))
-                    {
-                        SaveSettingsHubValue(key, value);
-                        PublishSamples();
-                    }
-                    else if (key == "appearance.accent" && (value is "Сине-фиолетовый" or "Синий" or "Фиолетовый" or "Зелёный" or "Пользовательский"))
-                    {
-                        SaveSettingsHubValue(key, value);
-                        PublishSamples();
-                    }
-                    else if (key == "appearance.material" && (value is "Полупрозрачный" or "Сплошной" or "Системный эффект"))
-                    {
-                        SaveSettingsHubValue(key, value);
-                        PublishSamples();
-                    }
-                    else if ((key is "appearance.radius" or "appearance.border") &&
-                             !string.IsNullOrWhiteSpace(value) &&
-                             double.TryParse(value, System.Globalization.NumberStyles.Float,
-                                 System.Globalization.CultureInfo.InvariantCulture, out var visualValue))
-                    {
-                        var maximum = key == "appearance.radius" ? 24 : 100;
-                        SaveSettingsHubValue(key, Math.Clamp(visualValue, 0, maximum)
-                            .ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
-                        PublishSamples();
-                    }
-                    else if ((key is "appearance.font" or "appearance.icons") &&
-                             (value is "Маленький" or "Средний" or "Большой"))
-                    {
-                        SaveSettingsHubValue(key, value);
-                        PublishSamples();
-                    }
-                    else if (key == "appearance.animations" && bool.TryParse(value, out var animations))
-                    {
-                        SaveSettingsHubValue(key, animations.ToString());
                         PublishSamples();
                     }
                     else if (key == "appearance.theme" && (value is "Тёмная" or "Светлая" or "Системная"))
