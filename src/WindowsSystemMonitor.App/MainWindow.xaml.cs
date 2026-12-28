@@ -54,6 +54,7 @@ public partial class MainWindow : Window
         {
             ApplyAdaptiveBounds(initial: true);
             RestoreWindowSettings();
+            ApplyResponsiveLayout();
             _isReady = true;
             _telemetry = new SystemTelemetryService();
             _telemetry.SamplesUpdated += ApplyTelemetrySamples;
@@ -64,7 +65,11 @@ public partial class MainWindow : Window
             _telemetry.SetInterval(TimeSpan.FromMilliseconds(interval));
             _telemetry.Start();
         };
-        SizeChanged += (_, _) => SaveSettingsIfReady();
+        SizeChanged += (_, _) =>
+        {
+            ApplyResponsiveLayout();
+            SaveSettingsIfReady();
+        };
         LocationChanged += (_, _) => SaveSettingsIfReady();
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         Closed += (_, _) =>
@@ -73,6 +78,43 @@ public partial class MainWindow : Window
             _telemetry?.Dispose();
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         };
+    }
+
+    private void ApplyResponsiveLayout()
+    {
+        if (!IsLoaded || MetricsList is null)
+            return;
+
+        // Scale typography and card density with the actual usable widget width.
+        // Keep a readable floor instead of shrinking text into illegible sizes.
+        var usableWidth = Math.Max(0, ActualWidth - 48);
+        var scale = Math.Clamp((usableWidth - 232d) / 150d, 0d, 1d);
+
+        var nameSize = 11d + scale * 2d;
+        var categorySize = 9d + scale;
+        var stateSize = 8.5d + scale * 0.5d;
+        var valueSize = 14d + scale * 2d;
+        var unitSize = 9d + scale;
+        var chartHeight = 13d + scale * 5d;
+        var cardPadding = 7d + scale * 4d;
+
+        foreach (var text in FindVisualChildren<TextBlock>(MetricsList))
+        {
+            switch (text.Tag as string)
+            {
+                case "MetricName": text.FontSize = nameSize; break;
+                case "MetricCategory": text.FontSize = categorySize; break;
+                case "MetricState": text.FontSize = stateSize; break;
+                case "MetricValue": text.FontSize = valueSize; break;
+                case "MetricUnit": text.FontSize = unitSize; break;
+            }
+        }
+
+        foreach (var chart in FindVisualChildren<Polyline>(MetricsList))
+            chart.Height = chartHeight;
+
+        foreach (var card in FindVisualChildren<Border>(MetricsList))
+            card.Padding = new Thickness(cardPadding, cardPadding, cardPadding, cardPadding);
     }
 
     private void ApplyAdaptiveBounds(bool initial)
