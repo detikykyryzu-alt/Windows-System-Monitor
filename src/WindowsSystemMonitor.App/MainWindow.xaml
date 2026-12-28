@@ -103,7 +103,7 @@
 
             <TextBlock Grid.Row="2"
                        Text="Перетащите карточку, чтобы изменить порядок"
-                       Foreground="{StaticResource SecondaryText}"
+                       Tag="Footer" Foreground="{StaticResource SecondaryText}"
                        FontSize="9" TextAlignment="Center"
                        Margin="0,8,0,0"/>
         </Grid>
