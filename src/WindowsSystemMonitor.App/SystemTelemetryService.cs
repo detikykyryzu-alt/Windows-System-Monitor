@@ -4,7 +4,10 @@ using System.Windows.Threading;
 
 namespace WindowsSystemMonitor.App;
 
-public sealed record MetricSample(string Value, string Unit, string State);
+public sealed record MetricSample(string Value, string Unit, string State)
+{
+    public DateTimeOffset Timestamp { get; init; } = DateTimeOffset.UtcNow;
+}
 
 public sealed class SystemTelemetryService : IDisposable
 {
