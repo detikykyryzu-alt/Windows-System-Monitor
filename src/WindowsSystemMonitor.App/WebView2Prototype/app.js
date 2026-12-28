@@ -363,6 +363,7 @@
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.checked = isVisible(metric);
+      checkbox.setAttribute("aria-label", "Показывать " + metric.name);
       checkbox.addEventListener("change", () => {
         metric.visible = checkbox.checked;
         postToHost({ type: "sensorVisibility", id: metric.id, visible: metric.visible });
@@ -381,7 +382,7 @@
       const thresholdDetails = document.createElement("details");
       thresholdDetails.className = "catalog-threshold";
       const thresholdSummary = document.createElement("summary");
-      thresholdSummary.textContent = "Пороги";
+      thresholdSummary.textContent = "Пороги" + (metric.unit ? " · " + metric.unit : "");
       const thresholdEditor = document.createElement("div");
       thresholdEditor.className = "catalog-threshold-editor";
       const lowInput = document.createElement("input");
