@@ -131,7 +131,9 @@
       (displaySettings.theme === "Системная" && window.matchMedia &&
        window.matchMedia("(prefers-color-scheme: light)").matches);
     const backgroundRgb = light ? "245, 248, 255" : "12, 18, 32";
-    root.style.setProperty("--panel-background", "rgba(" + backgroundRgb + ", " + alpha + ")");
+    const panelOpacity = Number(document.getElementById("panelOpacity")?.value ?? 92) / 100;
+    const effectiveAlpha = Math.max(0.05, Math.min(1, Number(alpha) * panelOpacity));
+    root.style.setProperty("--panel-background", "rgba(" + backgroundRgb + ", " + effectiveAlpha.toFixed(3) + ")");
     widget.dataset.theme = light ? "light" : "dark";
   }
 
@@ -421,8 +423,14 @@
       root.style.setProperty(variable, scale(value));
       persistRangeSetting(key, value, immediate);
     };
-    control.addEventListener("input", () => apply(false));
-    control.addEventListener("change", () => apply(true));
+    control.addEventListener("input", () => {
+      apply(false);
+      if (id === "panelOpacity") applyVisualSettings();
+    });
+    control.addEventListener("change", () => {
+      apply(true);
+      if (id === "panelOpacity") applyVisualSettings();
+    });
   }
 
   function setActiveTab(tabName) {
