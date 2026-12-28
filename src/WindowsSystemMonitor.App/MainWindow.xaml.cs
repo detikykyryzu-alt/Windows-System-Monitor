@@ -115,6 +115,7 @@ public partial class MainWindow : Window
         ApplyCardStyle(cornerRadius: LoadNumericSetting("appearance.radius", 10),
             spacing: LoadNumericSetting("layout.spacing", 8),
             minHeight: LoadNumericSetting("layout.height", 92));
+        ApplyTheme(LoadStringSetting("appearance.theme", "Тёмная"), LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
         var borderAlpha = (byte)Math.Clamp(LoadNumericSetting("appearance.border", 45) * 2.2, 0, 220);
         WidgetSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(borderAlpha, 84, 100, 130));
         var preferredSide = LoadStringSetting("layout.side", "");
@@ -186,6 +187,20 @@ public partial class MainWindow : Window
         else if (key == "profiles.active")
         {
             ApplyBuiltInProfile(value);
+        }
+        else if (key == "appearance.theme")
+        {
+            ApplyTheme(value, LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
+        }
+        else if (key == "appearance.accent")
+        {
+            ApplyTheme(LoadStringSetting("appearance.theme", "Тёмная"), value);
+        }
+        else if (key == "appearance.material")
+        {
+            WidgetSurface.Background = value == "Сплошной"
+                ? new SolidColorBrush(Color.FromRgb(26, 31, 43))
+                : new SolidColorBrush(Color.FromArgb(233, 26, 27, 43));
         }
         else if (key == "appearance.cardOpacity" && double.TryParse(value, out var cardOpacity))
         {
@@ -361,6 +376,33 @@ public partial class MainWindow : Window
         {
             return false;
         }
+    }
+
+    private void ApplyTheme(string theme, string accent)
+    {
+        var light = theme == "Светлая";
+        WidgetSurface.Background = light
+            ? new SolidColorBrush(Color.FromRgb(232, 238, 247))
+            : new SolidColorBrush(Color.FromArgb(233, 26, 27, 43));
+        WidgetSurface.BorderBrush = new SolidColorBrush(light
+            ? Color.FromRgb(176, 190, 210) : Color.FromArgb(70, 84, 100, 130));
+        Foreground = new SolidColorBrush(light ? Color.FromRgb(28, 40, 58) : Color.FromRgb(229, 236, 248));
+        foreach (var text in FindVisualChildren<TextBlock>(WidgetSurface))
+            text.Foreground = new SolidColorBrush(light ? Color.FromRgb(35, 48, 68) : Color.FromRgb(229, 236, 248));
+        foreach (var card in FindVisualChildren<Border>(MetricsList))
+        {
+            card.Background = new SolidColorBrush(light ? Color.FromRgb(243, 247, 252) : Color.FromArgb(185, 35, 45, 64));
+            card.BorderBrush = new SolidColorBrush(light ? Color.FromRgb(200, 211, 226) : Color.FromRgb(55, 71, 94));
+        }
+
+        var accentColor = accent switch
+        {
+            "Синий" => Color.FromRgb(65, 145, 235),
+            "Фиолетовый" => Color.FromRgb(145, 112, 230),
+            "Зелёный" => Color.FromRgb(76, 175, 125),
+            _ => Color.FromRgb(112, 132, 230)
+        };
+        SettingsButton.BorderBrush = new SolidColorBrush(accentColor);
     }
 
     private void ApplyCardStyle(double? cornerRadius = null, double? spacing = null, double? minHeight = null)
