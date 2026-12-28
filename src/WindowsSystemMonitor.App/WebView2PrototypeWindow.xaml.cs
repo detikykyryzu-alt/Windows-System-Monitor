@@ -1468,6 +1468,26 @@ public partial class WebView2PrototypeWindow : Window
             CreateTrayIcon();
     }
 
+    private static void SaveSettingsHubValues(IReadOnlyDictionary<string, string> updates)
+    {
+        try
+        {
+            var settings = LoadSettingsHub();
+            foreach (var pair in updates)
+                settings[pair.Key] = pair.Value;
+
+            Directory.CreateDirectory(Path.GetDirectoryName(SettingsHubPath)!);
+            var temporaryPath = SettingsHubPath + ".tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings,
+                new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporaryPath, SettingsHubPath, true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            System.Diagnostics.Debug.WriteLine("Не удалось сохранить настройки: " + error.Message);
+        }
+    }
+
     private void InitializeHotkey()
     {
         windowHandle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
