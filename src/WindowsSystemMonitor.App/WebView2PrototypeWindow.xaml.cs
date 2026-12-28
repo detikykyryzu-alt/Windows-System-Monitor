@@ -19,6 +19,10 @@ public partial class WebView2PrototypeWindow : Window
     private static readonly string SettingsHubPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "WindowsSystemMonitor", "settings-hub.json");
+    private static readonly string DiagnosticLogPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "WindowsSystemMonitor", "Logs", "application.log");
+    private static readonly object DiagnosticLogSync = new();
 
     private SystemTelemetryService? telemetry;
     private IReadOnlyDictionary<string, MetricSample> latestSamples =
@@ -171,6 +175,7 @@ public partial class WebView2PrototypeWindow : Window
             telemetry.ErrorOccurred += Telemetry_ErrorOccurred;
             telemetry.SetInterval(TimeSpan.FromMilliseconds(ReadPollingInterval(settings)));
             telemetry.Start();
+            WriteDiagnosticLog("INFO", "Запущен WebView2-прототип.");
             fullscreenWatcher.Start();
             displayWatcher.Start();
             Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
@@ -555,6 +560,7 @@ public partial class WebView2PrototypeWindow : Window
             return;
 
         displaySignature = signature;
+        WriteDiagnosticLog("INFO", "Обнаружено изменение конфигурации дисплеев.");
         var settings = LoadSettingsHub();
         if (settings.TryGetValue("display.detect", out var detectValue) &&
             bool.TryParse(detectValue, out var detectEnabled) && !detectEnabled)
@@ -629,6 +635,7 @@ public partial class WebView2PrototypeWindow : Window
 
     private void Telemetry_ErrorOccurred(string message)
     {
+        WriteDiagnosticLog("ERROR", message);
         Dispatcher.BeginInvoke(new Action(() =>
         {
             if (pageReady && Browser.CoreWebView2 is not null)
@@ -1124,6 +1131,47 @@ public partial class WebView2PrototypeWindow : Window
         }
     }
 
+    private void WriteDiagnosticLog(string level, string message, bool force = false)
+    {
+        if (!force && LoadSettingsHub().TryGetValue("diagnostics.log", out var enabledValue) &&
+            bool.TryParse(enabledValue, out var enabled) && !enabled)
+            return;
+
+        try
+        {
+            lock (DiagnosticLogSync)
+            {
+                var directory = Path.GetDirectoryName(DiagnosticLogPath)!;
+                Directory.CreateDirectory(directory);
+                if (File.Exists(DiagnosticLogPath) && new FileInfo(DiagnosticLogPath).Length >= 1_000_000)
+                    File.Move(DiagnosticLogPath, DiagnosticLogPath + ".1", true);
+                var safeMessage = message.Replace("\\r", " ").Replace("\\n", " ");
+                File.AppendAllText(DiagnosticLogPath,
+                    $"{DateTimeOffset.Now:O}\\t{level}\\t{safeMessage}{Environment.NewLine}");
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            System.Diagnostics.Debug.WriteLine("Не удалось записать журнал: " + error.Message);
+        }
+    }
+
+    private static string[] ReadDiagnosticLogTail(int maxLines)
+    {
+        try
+        {
+            if (!File.Exists(DiagnosticLogPath))
+                return Array.Empty<string>();
+            return File.ReadAllLines(DiagnosticLogPath)
+                .TakeLast(Math.Clamp(maxLines, 1, 500)).ToArray();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            System.Diagnostics.Debug.WriteLine("Не удалось прочитать журнал: " + error.Message);
+            return Array.Empty<string>();
+        }
+    }
+
     private void ExportDiagnosticsReport()
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
@@ -1148,6 +1196,7 @@ public partial class WebView2PrototypeWindow : Window
                 architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
                 displays = GetDisplayOptions(),
                 settings = LoadSettingsHub(),
+                logTail = ReadDiagnosticLogTail(200),
                 sensors = telemetry is null
                     ? Array.Empty<object>()
                     : telemetry.SensorCatalog.Select(sensor => (object)new
@@ -1576,6 +1625,7 @@ public partial class WebView2PrototypeWindow : Window
             UnregisterHotKey(windowHandle, GlobalHotkeyId);
         windowSource?.RemoveHook(WindowMessageHook);
         SaveWindowBounds();
+        WriteDiagnosticLog("INFO", "WebView2-прототип завершает работу.", force: true);
         if (trayIcon is not null)
         {
             trayIcon.Visible = false;
