@@ -199,6 +199,25 @@ public partial class MainWindow : Window
             metric.SetShowUnavailable(showUnavailable);
     }
 
+    private void ApplyPerformanceBudget(string budget)
+    {
+        var settings = budget switch
+        {
+            "Экономичный" => (Interval: "5000 мс", Graph: "5 секунд"),
+            "Сбалансированный" => (Interval: "1000 мс", Graph: "1 секунда"),
+            "Высокая частота" => (Interval: "500 мс", Graph: "500 мс"),
+            _ => (Interval: "", Graph: "")
+        };
+        if (string.IsNullOrEmpty(settings.Interval))
+            return;
+
+        SaveSettingsHubValue("performance.interval", settings.Interval);
+        SaveSettingsHubValue("performance.graph", settings.Graph);
+        _telemetry?.SetInterval(TimeSpan.FromMilliseconds(
+            int.Parse(settings.Interval.Split(' ')[0], System.Globalization.CultureInfo.InvariantCulture)));
+        ApplyGraphSettings();
+    }
+
     private void ApplyGraphSettings()
     {
         var period = LoadStringSetting("cards.period", "60 секунд") switch
@@ -882,7 +901,13 @@ public partial class MainWindow : Window
         }
         else if (key is "cards.period" or "performance.graph")
         {
+            if (key == "performance.graph")
+                SaveSettingsHubValue("performance.budget", "Пользовательский");
             ApplyGraphSettings();
+        }
+        else if (key == "performance.budget")
+        {
+            ApplyPerformanceBudget(value);
         }
         else if (key == "cards.density")
         {
@@ -942,6 +967,7 @@ public partial class MainWindow : Window
         }
         else if (key == "performance.interval" && _telemetry is not null)
         {
+            SaveSettingsHubValue("performance.budget", "Пользовательский");
             var milliseconds = value switch { "500 мс" => 500, "2000 мс" => 2000, "5000 мс" => 5000, _ => 1000 };
             _telemetry.SetInterval(TimeSpan.FromMilliseconds(milliseconds));
         }
