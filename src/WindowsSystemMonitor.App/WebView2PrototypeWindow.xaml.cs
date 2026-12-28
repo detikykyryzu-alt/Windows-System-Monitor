@@ -467,16 +467,26 @@ public partial class WebView2PrototypeWindow : Window
         var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var rect))
             return;
-        var screen = Forms.Screen.FromHandle(hwnd);
-        var profiles = ReadDisplayProfiles();
-        profiles[screen.DeviceName] = new DisplayBoundsProfile
+
+        try
         {
-            Left = rect.Left, Top = rect.Top,
-            Width = rect.Right - rect.Left, Height = rect.Bottom - rect.Top
-        };
-        Directory.CreateDirectory(Path.GetDirectoryName(BoundsPath)!);
-        File.WriteAllText(BoundsPath, JsonSerializer.Serialize(new { Profiles = profiles },
-            new JsonSerializerOptions { WriteIndented = true }));
+            var screen = Forms.Screen.FromHandle(hwnd);
+            var profiles = ReadDisplayProfiles();
+            profiles[screen.DeviceName] = new DisplayBoundsProfile
+            {
+                Left = rect.Left, Top = rect.Top,
+                Width = rect.Right - rect.Left, Height = rect.Bottom - rect.Top
+            };
+            Directory.CreateDirectory(Path.GetDirectoryName(BoundsPath)!);
+            var temporaryPath = BoundsPath + ".profile.tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(new { Profiles = profiles },
+                new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporaryPath, BoundsPath, true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // A profile write failure must not interrupt display switching.
+        }
     }
 
     private string GetDisplaySignature() => string.Join("|", Forms.Screen.AllScreens
