@@ -450,6 +450,7 @@ public partial class MainWindow : Window
             ApplyTheme(
                 LoadStringSetting("appearance.theme", "Тёмная"),
                 LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
+            ApplyCardContentSettings();
         }
     }
 
@@ -480,6 +481,7 @@ public partial class MainWindow : Window
             ApplyTheme(
                 LoadStringSetting("appearance.theme", "Тёмная"),
                 LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
+            ApplyCardContentSettings();
         }
         else if (!visible && existing is not null)
         {
