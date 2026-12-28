@@ -129,8 +129,15 @@ public partial class MainWindow : Window
         foreach (var chart in FindVisualChildren<Polyline>(MetricsList))
             chart.Height = chartHeight;
 
+        var densityScale = LoadStringSetting("cards.density", "Обычная") switch
+        {
+            "Компактная" => 0.86d,
+            "Подробная" => 1.14d,
+            _ => 1d
+        };
         foreach (var card in FindVisualChildren<Border>(MetricsList))
-            card.Padding = new Thickness(cardPadding, cardPadding, cardPadding, cardPadding);
+            card.Padding = new Thickness(cardPadding * densityScale, cardPadding * densityScale,
+                cardPadding * densityScale, cardPadding * densityScale);
     }
 
     private void ApplyAdaptiveBounds(bool initial)
@@ -391,6 +398,11 @@ public partial class MainWindow : Window
         else if (key is "cards.icon" or "cards.title" or "cards.unit" or "cards.graph")
         {
             ApplyCardContentSettings();
+        }
+        else if (key == "cards.density")
+        {
+            ApplyCardStyle(minHeight: LoadNumericSetting("layout.height", 92));
+            ApplyResponsiveLayout();
         }
         else if (key == "appearance.radius" && double.TryParse(value, out var radius))
         {
@@ -819,7 +831,16 @@ public partial class MainWindow : Window
         {
             if (cornerRadius.HasValue) border.CornerRadius = new CornerRadius(cornerRadius.Value);
             if (spacing.HasValue) border.Margin = new Thickness(0, 0, 0, spacing.Value);
-            if (minHeight.HasValue) border.MinHeight = minHeight.Value;
+            if (minHeight.HasValue)
+            {
+                var densityScale = LoadStringSetting("cards.density", "Обычная") switch
+                {
+                    "Компактная" => 0.86d,
+                    "Подробная" => 1.14d,
+                    _ => 1d
+                };
+                border.MinHeight = minHeight.Value * densityScale;
+            }
         }
     }
 
