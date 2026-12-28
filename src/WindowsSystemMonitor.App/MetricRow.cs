@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
+using Brush = System.Windows.Media.Brush;
 
 namespace WindowsSystemMonitor.App;
 
