@@ -585,10 +585,12 @@ public partial class WebView2PrototypeWindow : Window
 
     private static int ReadPollingInterval(IReadOnlyDictionary<string, string> settings)
     {
-        var budget = settings.GetValueOrDefault("performance.budget", "Сбалансированный");
-        if (budget == "Экономичный") return 5000;
-        if (budget == "Сбалансированный") return 1000;
-        if (budget == "Высокая частота") return 500;
+        if (settings.TryGetValue("performance.budget", out var budget))
+        {
+            if (budget == "Экономичный") return 5000;
+            if (budget == "Сбалансированный") return 1000;
+            if (budget == "Высокая частота") return 500;
+        }
 
         if (!settings.TryGetValue("performance.interval", out var value))
             return 1000;
