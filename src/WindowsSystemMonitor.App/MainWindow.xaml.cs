@@ -125,9 +125,25 @@ public partial class MainWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        SettingsPanel.Visibility = SettingsPanel.Visibility == Visibility.Visible
-            ? Visibility.Collapsed
-            : Visibility.Visible;
+        var settingsWindow = new SettingsWindow(_settings.Transparency, ApplySettingsHubValue)
+        {
+            Owner = this
+        };
+        settingsWindow.ShowDialog();
+    }
+
+    private void ApplySettingsHubValue(string key, string value)
+    {
+        if (key == "appearance.panelOpacity" && double.TryParse(value, out var opacity))
+        {
+            _settings.Transparency = Math.Clamp(opacity / 100d, 0.55, 1.0);
+            WidgetSurface.Opacity = _settings.Transparency;
+            SaveSettings();
+        }
+        else if (key == "behavior.topmost" && bool.TryParse(value, out var topmost))
+        {
+            Topmost = topmost;
+        }
     }
 
     private void TransparencySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
