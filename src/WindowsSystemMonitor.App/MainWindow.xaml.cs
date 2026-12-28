@@ -827,20 +827,20 @@ public partial class MainWindow : Window
 
     private void ApplyCardStyle(double? cornerRadius = null, double? spacing = null, double? minHeight = null)
     {
+        var densityScale = minHeight.HasValue
+            ? LoadStringSetting("cards.density", "Обычная") switch
+            {
+                "Компактная" => 0.86d,
+                "Подробная" => 1.14d,
+                _ => 1d
+            }
+            : 1d;
+
         foreach (var border in FindVisualChildren<Border>(MetricsList))
         {
             if (cornerRadius.HasValue) border.CornerRadius = new CornerRadius(cornerRadius.Value);
             if (spacing.HasValue) border.Margin = new Thickness(0, 0, 0, spacing.Value);
-            if (minHeight.HasValue)
-            {
-                var densityScale = LoadStringSetting("cards.density", "Обычная") switch
-                {
-                    "Компактная" => 0.86d,
-                    "Подробная" => 1.14d,
-                    _ => 1d
-                };
-                border.MinHeight = minHeight.Value * densityScale;
-            }
+            if (minHeight.HasValue) border.MinHeight = minHeight.Value * densityScale;
         }
     }
 
