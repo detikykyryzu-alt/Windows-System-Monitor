@@ -103,6 +103,8 @@ jobs:
           $uninstaller = Join-Path $installDir "unins000.exe"
           if (!(Test-Path $appExe)) { throw "Installed application EXE was not found." }
           if (!(Test-Path $uninstaller)) { throw "Uninstaller was not found." }
+          $webViewRuntime = Join-Path ${env:ProgramFiles(x86)} "Microsoft\EdgeWebView\Application"
+          if (!(Test-Path $webViewRuntime) -or !(Get-ChildItem $webViewRuntime -Filter "msedgewebview2.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1)) { throw "Bundled WebView2 Runtime was not installed by setup." }
 
           $uninstall = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "Uninstaller exited with code $($uninstall.ExitCode)." }
