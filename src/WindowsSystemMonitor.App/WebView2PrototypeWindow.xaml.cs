@@ -1207,6 +1207,7 @@ public partial class WebView2PrototypeWindow : Window
                 break;
 
             case "general.start":
+            {
                 var enableStartup = bool.TryParse(value, out var startupEnabled) && startupEnabled;
                 var approvalRequired = !settings.TryGetValue("diagnostics.approval", out var approvalValue) ||
                                        !bool.TryParse(approvalValue, out var requireApproval) || requireApproval;
@@ -1220,6 +1221,7 @@ public partial class WebView2PrototypeWindow : Window
                 }
                 ApplyStartupSetting(enableStartup);
                 break;
+            }
 
             case "general.login":
                 if (settings.TryGetValue("general.start", out var startValue) &&
