@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Polyline = System.Windows.Shapes.Polyline;
 using Microsoft.Win32;
@@ -799,7 +800,20 @@ public partial class MainWindow : Window
     {
         var behavior = LoadStringSetting("behavior.hover", "Без изменений");
         var factor = behavior == "Снижать прозрачность" && hovered ? 0.72d : 1d;
-        WidgetSurface.Opacity = Math.Clamp(_settings.Transparency * factor, 0.4, 1d);
+        var targetOpacity = Math.Clamp(_settings.Transparency * factor, 0.4, 1d);
+        if (!LoadBooleanSetting("appearance.animations", fallback: true))
+        {
+            WidgetSurface.BeginAnimation(OpacityProperty, null);
+            WidgetSurface.Opacity = targetOpacity;
+            return;
+        }
+
+        WidgetSurface.BeginAnimation(OpacityProperty, new DoubleAnimation
+        {
+            To = targetOpacity,
+            Duration = TimeSpan.FromMilliseconds(160),
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        }, HandoffBehavior.SnapshotAndReplace);
     }
 
     private void ApplyPanelSideAndOffset()
@@ -948,6 +962,10 @@ public partial class MainWindow : Window
         else if (key is "appearance.font" or "appearance.icons")
         {
             ApplyResponsiveLayout();
+        }
+        else if (key == "appearance.animations")
+        {
+            ApplyHoverBehavior(WidgetSurface.IsMouseOver);
         }
         else if (key == "behavior.hover")
         {
