@@ -9,10 +9,9 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        Window window = Array.Exists(e.Args, argument =>
-            string.Equals(argument, "--webview2-prototype", StringComparison.OrdinalIgnoreCase))
-            ? new WebView2PrototypeWindow()
-            : new MainWindow();
+        // WebView2 is the single supported user interface.
+        // WPF remains the native host for telemetry, settings, windowing and tray integration.
+        Window window = new WebView2PrototypeWindow();
 
         MainWindow = window;
         window.Show();
