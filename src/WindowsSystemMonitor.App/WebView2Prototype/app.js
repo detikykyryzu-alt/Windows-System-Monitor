@@ -313,11 +313,11 @@
     const panel = document.getElementById("panelOpacity");
     const card = document.getElementById("cardOpacity");
     const gap = document.getElementById("cardGap");
-    panel.value = settings.panelOpacity ?? "82";
-    card.value = settings.cardOpacity ?? "62";
-    gap.value = settings.spacing ?? "7";
-    root.style.setProperty("--panel-alpha", (Number(panel.value) / 100).toFixed(2));
-    root.style.setProperty("--card-alpha", (Number(card.value) / 100).toFixed(2));
+    panel.value = settings.panelOpacity ?? "92";
+    card.value = settings.cardOpacity ?? "100";
+    gap.value = settings.spacing ?? "8";
+    root.style.setProperty("--panel-opacity", (Number(panel.value) / 100).toFixed(2));
+    root.style.setProperty("--cards-opacity", (Number(card.value) / 100).toFixed(2));
     root.style.setProperty("--card-gap", Number(gap.value) + "px");
 
     displaySettings.cardFormat = settings.cardFormat || "Авто";
@@ -359,8 +359,8 @@
   catalogSearch.addEventListener("input", renderCatalog);
   catalogCategory.addEventListener("change", renderCatalog);
 
-  bindRange("panelOpacity", "--panel-alpha", "appearance.panelOpacity", value => (value / 100).toFixed(2));
-  bindRange("cardOpacity", "--card-alpha", "appearance.cardOpacity", value => (value / 100).toFixed(2));
+  bindRange("panelOpacity", "--panel-opacity", "appearance.panelOpacity", value => (value / 100).toFixed(2));
+  bindRange("cardOpacity", "--cards-opacity", "appearance.cardOpacity", value => (value / 100).toFixed(2));
   bindRange("cardGap", "--card-gap", "layout.spacing", value => value + "px");
 
   document.getElementById("cardFormat").addEventListener("change", event => {
