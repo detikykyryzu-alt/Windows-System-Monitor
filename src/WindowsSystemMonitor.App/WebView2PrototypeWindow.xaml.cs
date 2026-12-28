@@ -99,6 +99,8 @@ public partial class WebView2PrototypeWindow : Window
                   bool.TryParse(topmostValue, out var topmost) && topmost;
         WindowStartupLocation = WindowStartupLocation.Manual;
         var workArea = SystemParameters.WorkArea;
+        Width = Math.Min(Width, Math.Max(MinWidth, workArea.Width - 16));
+        Height = Math.Min(Height, Math.Max(MinHeight, workArea.Height - 16));
         var side = settings.GetValueOrDefault("layout.side", "Справа");
         var offset = settings.TryGetValue("layout.offset", out var offsetValue) &&
                      double.TryParse(offsetValue, System.Globalization.NumberStyles.Float,
@@ -134,8 +136,9 @@ public partial class WebView2PrototypeWindow : Window
             var height = ReadBound(root, "Height", Height);
             var left = ReadBound(root, "Left", double.NaN);
             var top = ReadBound(root, "Top", double.NaN);
-            Width = Math.Clamp(width, MinWidth, 900);
-            Height = Math.Clamp(height, MinHeight, 1600);
+            var workArea = SystemParameters.WorkArea;
+            Width = Math.Clamp(width, MinWidth, Math.Max(MinWidth, Math.Min(900, workArea.Width - 16)));
+            Height = Math.Clamp(height, MinHeight, Math.Max(MinHeight, Math.Min(1600, workArea.Height - 16)));
             if (double.IsFinite(left) && double.IsFinite(top) &&
                 left >= SystemParameters.VirtualScreenLeft - Width + 80 &&
                 left <= SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 80 &&
