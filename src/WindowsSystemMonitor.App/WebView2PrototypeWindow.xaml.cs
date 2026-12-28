@@ -6,28 +6,21 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
 using Microsoft.Web.WebView2.Core;
+using WindowsSystemMonitor.Core.Telemetry;
 
 namespace WindowsSystemMonitor.App;
 
 public partial class WebView2PrototypeWindow : Window
 {
-    private static readonly (string Id, string Name, string Unit)[] DisplayMetrics =
-    [
-        ("cpu.temperature", "Температура CPU", "°C"),
-        ("cpu.load", "Загрузка CPU", "%"),
-        ("gpu.temperature", "Температура GPU", "°C"),
-        ("gpu.load", "Загрузка GPU", "%"),
-        ("gpu.memory", "Видеопамять VRAM", "ГБ"),
-        ("memory.usage", "Оперативная память", "%"),
-        ("cpu.frequency", "Частота CPU", "МГц"),
-        ("storage.temperature", "Температура SSD", "°C"),
-        ("network.throughput", "Скорость сети", "Мбит/с")
-    ];
+    private static readonly string SettingsHubPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "WindowsSystemMonitor", "settings-hub.json");
 
     private SystemTelemetryService? telemetry;
     private IReadOnlyDictionary<string, MetricSample> latestSamples =
         new Dictionary<string, MetricSample>(StringComparer.Ordinal);
     private bool pageReady;
+    private bool hardwareEnabled = true;
 
     public WebView2PrototypeWindow()
     {
@@ -65,11 +58,15 @@ public partial class WebView2PrototypeWindow : Window
                 "monitor.local", webRoot, CoreWebView2HostResourceAccessKind.DenyCors);
             Browser.Source = new Uri("https://monitor.local/index.html");
 
+            var settings = LoadSettingsHub();
+            hardwareEnabled = !settings.TryGetValue("sensors.source", out var source) ||
+                              !string.Equals(source, "Windows API", StringComparison.OrdinalIgnoreCase);
+
             telemetry = new SystemTelemetryService();
-            telemetry.SetHardwareEnabled(true);
+            telemetry.SetHardwareEnabled(hardwareEnabled);
             telemetry.SamplesUpdated += Telemetry_SamplesUpdated;
             telemetry.ErrorOccurred += Telemetry_ErrorOccurred;
-            telemetry.SetInterval(TimeSpan.FromSeconds(1));
+            telemetry.SetInterval(ReadPollingInterval(settings));
             telemetry.Start();
         }
         catch (Exception error)
@@ -80,6 +77,45 @@ public partial class WebView2PrototypeWindow : Window
                 "WebView2 — прототип", MessageBoxButton.OK, MessageBoxImage.Error);
             Close();
         }
+    }
+
+    private static int ReadPollingInterval(IReadOnlyDictionary<string, string> settings)
+    {
+        if (!settings.TryGetValue("performance.interval", out var value))
+            return 1000;
+        return value switch
+        {
+            "500 мс" => 500,
+            "2000 мс" => 2000,
+            "5000 мс" => 5000,
+            _ => 1000
+        };
+    }
+
+    private static Dictionary<string, string> LoadSettingsHub()
+    {
+        try
+        {
+            if (!File.Exists(SettingsHubPath))
+                return new Dictionary<string, string>(StringComparer.Ordinal);
+            return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SettingsHubPath))
+                   ?? new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+    }
+
+    private static void SaveSettingsHubValue(string key, string value)
+    {
+        var settings = LoadSettingsHub();
+        settings[key] = value;
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsHubPath)!);
+        var temporaryPath = SettingsHubPath + ".webview.tmp";
+        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings,
+            new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(temporaryPath, SettingsHubPath, true);
     }
 
     private void Telemetry_SamplesUpdated(IReadOnlyDictionary<string, MetricSample> samples)
@@ -105,44 +141,141 @@ public partial class WebView2PrototypeWindow : Window
 
     private void PublishSamples()
     {
-        if (!pageReady || Browser.CoreWebView2 is null)
+        if (!pageReady || Browser.CoreWebView2 is null || telemetry is null)
             return;
 
-        var metrics = DisplayMetrics.Select(definition =>
+        var settings = LoadSettingsHub();
+        var defaults = DefaultSensorCatalog.Create().Select(definition =>
         {
+            var visible = ReadVisibility(settings, definition.Id, defaultValue: true);
             var available = latestSamples.TryGetValue(definition.Id, out var sample);
             return new
             {
                 id = definition.Id,
-                name = definition.Name,
+                name = definition.DisplayName,
+                category = GetCategoryName(definition.Category),
+                hardwareName = "",
+                sensorType = "System",
                 value = available ? sample!.Value : "—",
                 unit = available ? sample!.Unit : definition.Unit,
-                state = available ? sample!.State : "Датчик пока не предоставил показание",
-                available
+                state = available ? sample!.State : "Нет актуального показания",
+                available,
+                visible,
+                isDefault = true
             };
-        }).ToArray();
+        });
 
+        var hardware = hardwareEnabled
+            ? telemetry.SensorCatalog.Select(sensor =>
+            {
+                var defaultVisible = sensor.SensorType.Equals("Fan", StringComparison.OrdinalIgnoreCase);
+                var visible = ReadVisibility(settings, sensor.Id, defaultVisible);
+                var available = latestSamples.TryGetValue(sensor.Id, out var sample);
+                return new
+                {
+                    id = sensor.Id,
+                    name = sensor.DisplayName,
+                    category = sensor.Category,
+                    hardwareName = sensor.HardwareName,
+                    sensorType = sensor.SensorType,
+                    value = available ? sample!.Value : "—",
+                    unit = available ? sample!.Unit : sensor.Unit,
+                    state = available ? sample!.State : "Датчик обнаружен, но показание недоступно",
+                    available,
+                    visible,
+                    isDefault = false
+                };
+            })
+            : Enumerable.Empty<object>();
+
+        var metrics = defaults.Cast<object>().Concat(hardware).ToArray();
         Browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
         {
             type = "telemetry",
-            metrics
+            metrics,
+            providerStatus = hardwareEnabled ? telemetry.HardwareProviderStatus : "Аппаратный источник отключён настройкой",
+            updatedAt = DateTimeOffset.Now
         }));
     }
+
+    private static bool ReadVisibility(
+        IReadOnlyDictionary<string, string> settings,
+        string id,
+        bool defaultValue)
+    {
+        return settings.TryGetValue($"sensors.visible.{id}", out var value) &&
+               bool.TryParse(value, out var visible)
+            ? visible
+            : defaultValue;
+    }
+
+    private static string GetCategoryName(SensorCategory category) => category switch
+    {
+        SensorCategory.Cpu => "Процессор",
+        SensorCategory.Gpu => "Видеокарта",
+        SensorCategory.Memory => "Память",
+        SensorCategory.Storage => "Накопитель",
+        SensorCategory.Network => "Сеть",
+        SensorCategory.Cooling => "Охлаждение",
+        _ => "Оборудование"
+    };
 
     private void Browser_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         try
         {
             using var message = JsonDocument.Parse(e.WebMessageAsJson);
-            if (message.RootElement.TryGetProperty("type", out var type) &&
-                type.GetString() == "closePrototype")
+            if (!message.RootElement.TryGetProperty("type", out var type))
+                return;
+
+            switch (type.GetString())
             {
-                Dispatcher.BeginInvoke(new Action(Close));
+                case "closePrototype":
+                    Dispatcher.BeginInvoke(new Action(Close));
+                    break;
+
+                case "sensorVisibility":
+                    var sensorId = message.RootElement.GetProperty("id").GetString();
+                    var visible = message.RootElement.GetProperty("visible").GetBoolean();
+                    if (!string.IsNullOrWhiteSpace(sensorId) &&
+                        (DefaultSensorCatalog.Create().Any(sensor => sensor.Id == sensorId) ||
+                         telemetry?.SensorCatalog.Any(sensor => sensor.Id == sensorId) == true))
+                    {
+                        SaveSettingsHubValue($"sensors.visible.{sensorId}", visible.ToString());
+                        PublishSamples();
+                    }
+                    break;
+
+                case "appearanceSetting":
+                    var key = message.RootElement.GetProperty("key").GetString();
+                    var value = message.RootElement.GetProperty("value").GetString();
+                    if (key is "appearance.panelOpacity" or "appearance.cardOpacity" &&
+                        !string.IsNullOrWhiteSpace(value) &&
+                        double.TryParse(value, System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out var opacity))
+                    {
+                        SaveSettingsHubValue(key, Math.Clamp(opacity, 0, 100)
+                            .ToString("0", System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                    else if (key == "layout.spacing" &&
+                             !string.IsNullOrWhiteSpace(value) &&
+                             int.TryParse(value, out var spacing))
+                    {
+                        SaveSettingsHubValue(key, Math.Clamp(spacing, 0, 32).ToString());
+                    }
+                    break;
             }
         }
-        catch (JsonException)
+        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            // Ignore malformed messages from the local prototype page.
+            if (pageReady && Browser.CoreWebView2 is not null)
+            {
+                Browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                {
+                    type = "settings-error",
+                    message = error.Message
+                }));
+            }
         }
     }
 
