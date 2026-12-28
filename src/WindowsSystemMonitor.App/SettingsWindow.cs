@@ -122,7 +122,10 @@ public sealed class SettingsWindow : Window
                 $"Установленная версия: {result.CurrentVersion}\nПоследняя версия: {result.LatestVersion}\n\n{details}\n\nОткрыть страницу GitHub Releases?",
                 "Обновления Windows System Monitor",
                 MessageBoxButton.YesNo, MessageBoxImage.Information);
-            if (choice == MessageBoxResult.Yes && Uri.TryCreate(result.ReleaseUrl, UriKind.Absolute, out var releaseUri))
+            if (choice == MessageBoxResult.Yes &&
+                Uri.TryCreate(result.ReleaseUrl, UriKind.Absolute, out var releaseUri) &&
+                releaseUri.Scheme == Uri.UriSchemeHttps &&
+                releaseUri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
                 Process.Start(new ProcessStartInfo(releaseUri.AbsoluteUri) { UseShellExecute = true });
             status.Text = result.Message;
             return;
