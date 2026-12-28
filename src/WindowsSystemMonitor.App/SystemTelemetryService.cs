@@ -22,7 +22,7 @@ public sealed class SystemTelemetryService : IDisposable
 
     public SystemTelemetryService()
     {
-        timer.Tick += (_, _) => Poll();
+        timer.Tick += async (_, _) => await PollAsync();
     }
 
     public void SetInterval(TimeSpan interval)
@@ -32,8 +32,8 @@ public sealed class SystemTelemetryService : IDisposable
 
     public void Start()
     {
-        Poll();
         timer.Start();
+        _ = PollAsync();
     }
 
     public void Dispose()
@@ -42,17 +42,36 @@ public sealed class SystemTelemetryService : IDisposable
         hardware.Dispose();
     }
 
-    private void Poll()
+    private int polling;
+
+    private async Task PollAsync()
     {
-        var samples = new Dictionary<string, MetricSample>(StringComparer.Ordinal);
-        AddCpuLoad(samples);
-        AddMemory(samples);
-        AddNetwork(samples);
+        if (Interlocked.Exchange(ref polling, 1) != 0)
+            return;
 
-        foreach (var sample in hardware.ReadSamples())
-            samples[sample.Key] = sample;
+        try
+        {
+            // Sensor drivers can block while probing hardware. Keep all polling
+            // off the WPF dispatcher so dragging/resizing remains responsive.
+            var samples = await Task.Run(() =>
+            {
+                var current = new Dictionary<string, MetricSample>(StringComparer.Ordinal);
+                AddCpuLoad(current);
+                AddMemory(current);
+                AddNetwork(current);
 
-        SamplesUpdated?.Invoke(samples);
+                foreach (var sample in hardware.ReadSamples())
+                    current[sample.Key] = sample.Value;
+
+                return current;
+            });
+
+            SamplesUpdated?.Invoke(samples);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref polling, 0);
+        }
     }
 
     private void AddCpuLoad(Dictionary<string, MetricSample> samples)
