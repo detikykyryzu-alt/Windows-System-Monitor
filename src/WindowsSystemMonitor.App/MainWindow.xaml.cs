@@ -277,7 +277,7 @@ public partial class MainWindow : Window
 
     private void ApplyStartupSetting(bool enabled)
     {
-        const string runKeyPath = @"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+        const string runKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string valueName = "WindowsSystemMonitor";
         try
         {
@@ -289,7 +289,7 @@ public partial class MainWindow : Window
                 var executablePath = Environment.ProcessPath;
                 if (string.IsNullOrWhiteSpace(executablePath))
                     throw new InvalidOperationException("Не удалось определить путь к исполняемому файлу приложения.");
-                runKey.SetValue(valueName, $"\\\"{executablePath}\\\"");
+                runKey.SetValue(valueName, $"\"{executablePath}\"");
             }
             else
             {
