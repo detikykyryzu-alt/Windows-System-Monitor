@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private bool _hiddenForFullscreen;
     private bool _telemetryPausedForFullscreen;
     private bool _autoGameProfileActive;
+    private string _profileBeforeAutoGame = "Рабочий стол";
     private const int GlobalHotkeyId = 0x4B41;
     private const int WmHotkey = 0x0312;
     private const uint ModControl = 0x0002;
@@ -457,12 +458,13 @@ public partial class MainWindow : Window
         var autoProfile = LoadBooleanSetting("profiles.auto", fallback: false);
         if (autoProfile && fullscreen && !_autoGameProfileActive)
         {
+            _profileBeforeAutoGame = LoadStringSetting("profiles.active", "Рабочий стол");
             ApplyBuiltInProfile("Игровой");
             _autoGameProfileActive = true;
         }
         else if ((!autoProfile || !fullscreen) && _autoGameProfileActive)
         {
-            ApplyBuiltInProfile("Рабочий стол");
+            ApplyBuiltInProfile(_profileBeforeAutoGame);
             _autoGameProfileActive = false;
         }
 
@@ -605,7 +607,10 @@ public partial class MainWindow : Window
         }
         else if (key == "profiles.active")
         {
-            ApplyBuiltInProfile(value);
+            if (_autoGameProfileActive)
+                _profileBeforeAutoGame = value;
+            else
+                ApplyBuiltInProfile(value);
         }
         else if (key is "profiles.export" or "profiles.import" or "profiles.resetNow")
         {
