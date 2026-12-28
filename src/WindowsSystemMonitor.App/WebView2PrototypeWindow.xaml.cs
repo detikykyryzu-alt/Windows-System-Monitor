@@ -1081,13 +1081,19 @@ public partial class WebView2PrototypeWindow : Window
         {
             if (File.Exists(SettingsHubPath))
                 File.Delete(SettingsHubPath);
+            if (File.Exists(BoundsPath))
+                File.Delete(BoundsPath);
+            ApplyStartupSetting(false);
             Topmost = false;
             dragLocked = false;
             ResizeMode = System.Windows.ResizeMode.CanResize;
             hardwareEnabled = true;
             telemetry?.SetHardwareEnabled(true);
             SetTrayIcon(true);
-            ApplyDisplayTarget();
+            var primary = Forms.Screen.PrimaryScreen ?? Forms.Screen.AllScreens.FirstOrDefault();
+            if (primary is not null)
+                ApplyDefaultPlacement(primary);
+            ScheduleBoundsSave();
             PublishSamples();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
