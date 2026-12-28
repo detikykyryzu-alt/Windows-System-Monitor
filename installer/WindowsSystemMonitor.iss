@@ -66,7 +66,7 @@ begin
   begin
     try
       repeat
-        if ((FindRec.Attributes and faDirectory) <> 0) and
+        if ((FindRec.Attributes and $10) <> 0) and
            (FindRec.Name <> '.') and (FindRec.Name <> '..') then
         begin
           VersionPath := Root + '\' + FindRec.Name;
