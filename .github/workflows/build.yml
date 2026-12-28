@@ -31,7 +31,7 @@ jobs:
         run: dotnet build WindowsSystemMonitor.sln --configuration Release --no-restore
       - name: Run automated tests
         run: dotnet test WindowsSystemMonitor.sln --configuration Release --no-build --verbosity normal
-      - name: Validate WebView2 prototype assets
+      - name: Validate WebView2 interface assets
         shell: pwsh
         run: |
           $root = "src/WindowsSystemMonitor.App/WebView2Prototype"
@@ -54,6 +54,17 @@ jobs:
           $hash = (Get-FileHash "WindowsSystemMonitor-win-x64.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  WindowsSystemMonitor-win-x64.zip" | Out-File -Encoding ascii "WindowsSystemMonitor-win-x64.zip.sha256"
           Copy-Item "publish/win-x64/WindowsSystemMonitor.exe" "WindowsSystemMonitor-win-x64.exe"
+      - name: Download and verify offline WebView2 Runtime installer
+        shell: pwsh
+        run: |
+          $runtime = "installer/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+          Invoke-WebRequest -Uri "https://aka.ms/WebView2EvergreenStandaloneInstallerX64" -OutFile $runtime
+          if (!(Test-Path $runtime) -or (Get-Item $runtime).Length -lt 50000000) { throw "WebView2 offline installer download is missing or unexpectedly small." }
+          $signature = Get-AuthenticodeSignature $runtime
+          if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft") {
+            throw "WebView2 installer signature validation failed."
+          }
+
       - name: Install Inno Setup
         shell: pwsh
         run: |
@@ -62,7 +73,7 @@ jobs:
             choco install innosetup --no-progress -y
           }
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler was not found." }
-      - name: Build Russian Windows installer
+      - name: Build standalone Russian Windows installer
         shell: pwsh
         run: |
           if ($env:GITHUB_REF_TYPE -eq "tag") { $version = $env:GITHUB_REF_NAME.TrimStart("v") } else { $version = "0.1.0-ci.$env:GITHUB_RUN_NUMBER" }
