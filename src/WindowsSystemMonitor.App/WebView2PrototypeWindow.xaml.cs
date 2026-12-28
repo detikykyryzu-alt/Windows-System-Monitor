@@ -7,6 +7,8 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
+using Forms = System.Windows.Forms;
+using Drawing = System.Drawing;
 using WindowsSystemMonitor.Core.Telemetry;
 
 namespace WindowsSystemMonitor.App;
@@ -23,6 +25,8 @@ public partial class WebView2PrototypeWindow : Window
     private bool pageReady;
     private bool hardwareEnabled = true;
     private bool dragLocked;
+    private Forms.NotifyIcon? trayIcon;
+    private Forms.ContextMenuStrip? trayMenu;
     private readonly DispatcherTimer boundsSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private static string BoundsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -74,6 +78,9 @@ public partial class WebView2PrototypeWindow : Window
             var settings = LoadSettingsHub();
             ApplyInitialPlacement(settings);
             RestoreWindowBounds();
+            if (!settings.TryGetValue("general.tray", out var trayValue) ||
+                !bool.TryParse(trayValue, out var trayEnabled) || trayEnabled)
+                CreateTrayIcon();
             hardwareEnabled = !settings.TryGetValue("sensors.source", out var source) ||
                               !string.Equals(source, "Windows API", StringComparison.OrdinalIgnoreCase);
 
@@ -120,6 +127,37 @@ public partial class WebView2PrototypeWindow : Window
             _ => workArea.Right - Width - offset
         };
         Top = workArea.Top + Math.Max(8, (workArea.Height - Height) / 2);
+    }
+
+    private void CreateTrayIcon()
+    {
+        trayMenu = new Forms.ContextMenuStrip();
+        trayMenu.Items.Add("Показать / скрыть", null, (_, _) =>
+            Dispatcher.BeginInvoke(new Action(ToggleVisibility)));
+        trayMenu.Items.Add(new Forms.ToolStripSeparator());
+        trayMenu.Items.Add("Выход", null, (_, _) =>
+            Dispatcher.BeginInvoke(new Action(Close)));
+
+        trayIcon = new Forms.NotifyIcon
+        {
+            Icon = Drawing.SystemIcons.Application,
+            Text = "Системный монитор — WebView2",
+            ContextMenuStrip = trayMenu,
+            Visible = true
+        };
+        trayIcon.DoubleClick += (_, _) =>
+            Dispatcher.BeginInvoke(new Action(ToggleVisibility));
+    }
+
+    private void ToggleVisibility()
+    {
+        if (IsVisible)
+            Hide();
+        else
+        {
+            Show();
+            Activate();
+        }
     }
 
     private void ScheduleBoundsSave()
@@ -496,6 +534,14 @@ public partial class WebView2PrototypeWindow : Window
     {
         boundsSaveTimer.Stop();
         SaveWindowBounds();
+        if (trayIcon is not null)
+        {
+            trayIcon.Visible = false;
+            trayIcon.Dispose();
+            trayIcon = null;
+        }
+        trayMenu?.Dispose();
+        trayMenu = null;
         if (telemetry is not null)
         {
             telemetry.SamplesUpdated -= Telemetry_SamplesUpdated;
