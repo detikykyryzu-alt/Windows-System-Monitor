@@ -855,6 +855,7 @@ public partial class WebView2PrototypeWindow : Window
                     break;
 
                 case "sensorThreshold":
+                {
                     var thresholdSensorId = message.RootElement.GetProperty("id").GetString();
                     var lowText = message.RootElement.GetProperty("low").GetString() ?? "";
                     var highText = message.RootElement.GetProperty("high").GetString() ?? "";
@@ -887,6 +888,7 @@ public partial class WebView2PrototypeWindow : Window
                         }));
                     }
                     break;
+                }
 
                 case "sensorVisibility":
                     var sensorId = message.RootElement.GetProperty("id").GetString();
