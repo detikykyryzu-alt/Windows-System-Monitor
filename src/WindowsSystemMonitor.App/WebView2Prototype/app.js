@@ -426,6 +426,51 @@
   bindRange("cardOpacity", "--cards-opacity", "appearance.cardOpacity", value => (value / 100).toFixed(2));
   bindRange("cardGap", "--card-gap", "layout.spacing", value => value + "px");
 
+  document.getElementById("theme").addEventListener("change", event => {
+    displaySettings.theme = event.target.value;
+    applyVisualSettings();
+    postToHost({ type: "appearanceSetting", key: "appearance.theme", value: event.target.value });
+  });
+  document.getElementById("accent").addEventListener("change", event => {
+    displaySettings.accent = event.target.value;
+    applyVisualSettings();
+    for (const metric of allMetrics) {
+      const target = cards.get(metric.id);
+      if (target) target.card.style.setProperty("--metric-accent", accentFor(metric));
+    }
+    postToHost({ type: "appearanceSetting", key: "appearance.accent", value: event.target.value });
+  });
+  document.getElementById("material").addEventListener("change", event => {
+    displaySettings.material = event.target.value;
+    applyVisualSettings();
+    postToHost({ type: "appearanceSetting", key: "appearance.material", value: event.target.value });
+  });
+  document.getElementById("radius").addEventListener("input", event => {
+    displaySettings.radius = Number(event.target.value);
+    applyVisualSettings();
+    postToHost({ type: "appearanceSetting", key: "appearance.radius", value: event.target.value });
+  });
+  document.getElementById("border").addEventListener("input", event => {
+    displaySettings.border = Number(event.target.value);
+    applyVisualSettings();
+    postToHost({ type: "appearanceSetting", key: "appearance.border", value: event.target.value });
+  });
+  document.getElementById("font").addEventListener("change", event => {
+    displaySettings.font = event.target.value;
+    applyVisualSettings();
+    postToHost({ type: "appearanceSetting", key: "appearance.font", value: event.target.value });
+  });
+  document.getElementById("icons").addEventListener("change", event => {
+    displaySettings.icons = event.target.value;
+    applyVisualSettings();
+    postToHost({ type: "appearanceSetting", key: "appearance.icons", value: event.target.value });
+  });
+  document.getElementById("animations").addEventListener("change", event => {
+    displaySettings.animations = event.target.checked;
+    applyVisualSettings();
+    postToHost({ type: "appearanceSetting", key: "appearance.animations", value: String(event.target.checked) });
+  });
+
   document.getElementById("cardFormat").addEventListener("change", event => {
     displaySettings.cardFormat = event.target.value;
     postToHost({ type: "appearanceSetting", key: "cards.format", value: event.target.value });
