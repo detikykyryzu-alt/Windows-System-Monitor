@@ -257,7 +257,11 @@
       Number.isFinite(numericValue) && Number.isFinite(lowThreshold) && numericValue < lowThreshold;
     const aboveThreshold = displaySettings.thresholdsEnabled && displaySettings.showThresholds &&
       Number.isFinite(numericValue) && Number.isFinite(highThreshold) && numericValue > highThreshold;
-    const thresholdWarning = belowThreshold ? "⚠ Ниже порога" : aboveThreshold ? "⚠ Выше порога" : "";
+    const thresholdWarning = belowThreshold
+      ? "⚠ Ниже " + lowThreshold + (display.unit ? " " + display.unit : "")
+      : aboveThreshold
+        ? "⚠ Выше " + highThreshold + (display.unit ? " " + display.unit : "")
+        : "";
     target.state.textContent = thresholdWarning || metric.state ||
       (metric.available ? "Датчик доступен" : "Нет актуального показания");
     target.card.classList.toggle("unavailable", !metric.available);
