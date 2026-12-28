@@ -7,6 +7,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Polyline = System.Windows.Shapes.Polyline;
 using Microsoft.Win32;
+using Forms = System.Windows.Forms;
+using Drawing = System.Drawing;
 using WindowsSystemMonitor.Core.Telemetry;
 
 namespace WindowsSystemMonitor.App;
@@ -19,6 +21,7 @@ public partial class MainWindow : Window
     private bool _isReady;
     private bool _dragLocked;
     private SystemTelemetryService? _telemetry;
+    private Forms.NotifyIcon? _trayIcon;
 
     public ObservableCollection<MetricRow> Metrics { get; } = [];
 
@@ -57,6 +60,7 @@ public partial class MainWindow : Window
             RestoreWindowSettings();
             if (LoadBooleanSetting("general.start"))
                 ApplyStartupSetting(true);
+            SetTrayIcon(LoadBooleanSetting("general.tray", fallback: true));
             ApplyResponsiveLayout();
             _isReady = true;
             _telemetry = new SystemTelemetryService();
@@ -80,6 +84,7 @@ public partial class MainWindow : Window
         {
             SaveSettings();
             _telemetry?.Dispose();
+            SetTrayIcon(false);
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         };
@@ -254,13 +259,66 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();
+
+    private void OpenSettingsWindow()
     {
         var settingsWindow = new SettingsWindow(_settings.Transparency, ApplySettingsHubValue)
         {
             Owner = this
         };
         settingsWindow.ShowDialog();
+    }
+
+    private void SetTrayIcon(bool enabled)
+    {
+        if (!enabled)
+        {
+            if (_trayIcon is not null)
+            {
+                _trayIcon.Visible = false;
+                _trayIcon.Dispose();
+                _trayIcon = null;
+            }
+            return;
+        }
+
+        if (_trayIcon is not null)
+            return;
+
+        var menu = new Forms.ContextMenuStrip();
+        var showItem = new Forms.ToolStripMenuItem("Показать виджет");
+        showItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ShowWidget));
+        var hideItem = new Forms.ToolStripMenuItem("Скрыть виджет");
+        hideItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(Hide));
+        var settingsItem = new Forms.ToolStripMenuItem("Настройки");
+        settingsItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(OpenSettingsWindow));
+        var exitItem = new Forms.ToolStripMenuItem("Выход");
+        exitItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(Close));
+        menu.Items.Add(showItem);
+        menu.Items.Add(hideItem);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(settingsItem);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(exitItem);
+
+        _trayIcon = new Forms.NotifyIcon
+        {
+            Text = "Системный монитор",
+            Icon = Drawing.SystemIcons.Application,
+            ContextMenuStrip = menu,
+            Visible = true
+        };
+        _trayIcon.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(ShowWidget));
+    }
+
+    private void ShowWidget()
+    {
+        if (!IsVisible)
+            Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
     }
 
     private async Task OpenSensorCatalogAsync()
@@ -349,6 +407,10 @@ public partial class MainWindow : Window
         else if (key == "general.start" && bool.TryParse(value, out var startWithWindows))
         {
             ApplyStartupSetting(startWithWindows);
+        }
+        else if (key == "general.tray" && bool.TryParse(value, out var trayEnabled))
+        {
+            SetTrayIcon(trayEnabled);
         }
         else if (key == "general.restore" && bool.TryParse(value, out var restoreGeometry))
         {
