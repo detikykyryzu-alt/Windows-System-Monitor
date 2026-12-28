@@ -248,8 +248,12 @@ public partial class MainWindow : Window
     private void ApplyTelemetrySamples(IReadOnlyDictionary<string, MetricSample> samples)
     {
         foreach (var metric in Metrics)
+        {
             if (samples.TryGetValue(metric.Id, out var sample))
                 metric.Update(sample);
+            else
+                metric.MarkUnavailable();
+        }
     }
 
     private void ApplySensorVisibility(string sensorId, bool visible)
