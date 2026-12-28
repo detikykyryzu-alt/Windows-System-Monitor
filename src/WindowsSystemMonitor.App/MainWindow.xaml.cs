@@ -88,6 +88,7 @@ public partial class MainWindow : Window
             ApplyAdaptiveBounds(initial: false);
         }
 
+        Topmost = _settings.Topmost;
         var transparency = Math.Clamp(_settings.Transparency, 0.55, 1.0);
         TransparencySlider.Value = transparency * 100;
         WidgetSurface.Opacity = transparency;
@@ -143,6 +144,8 @@ public partial class MainWindow : Window
         else if (key == "behavior.topmost" && bool.TryParse(value, out var topmost))
         {
             Topmost = topmost;
+            _settings.Topmost = topmost;
+            SaveSettings();
         }
     }
 
@@ -281,6 +284,7 @@ public partial class MainWindow : Window
         public double Left { get; set; }
         public double Top { get; set; }
         public double Transparency { get; set; } = 0.92;
+        public bool Topmost { get; set; }
         public List<string> MetricOrder { get; set; } = [];
     }
 }
