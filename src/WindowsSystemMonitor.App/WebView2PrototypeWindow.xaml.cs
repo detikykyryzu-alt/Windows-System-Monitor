@@ -1311,7 +1311,7 @@ public partial class WebView2PrototypeWindow : Window
     private void ApplyBuiltInProfile(string profile)
     {
         var defaults = DefaultSensorCatalog.Create();
-        var hardware = telemetry?.SensorCatalog ?? Array.Empty<SensorDescriptor>();
+        var hardware = telemetry?.SensorCatalog ?? Array.Empty<HardwareSensorDescriptor>();
         var allIds = defaults.Select(sensor => sensor.Id)
             .Concat(hardware.Select(sensor => sensor.Id))
             .Distinct(StringComparer.Ordinal)
