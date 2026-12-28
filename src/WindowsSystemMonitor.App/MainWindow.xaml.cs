@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private WidgetSettings _settings = new();
     private bool _isReady;
     private bool _dragLocked;
+    private SystemTelemetryService? _telemetry;
 
     public ObservableCollection<MetricRow> Metrics { get; } = [];
 
@@ -54,6 +55,9 @@ public partial class MainWindow : Window
             ApplyAdaptiveBounds(initial: true);
             RestoreWindowSettings();
             _isReady = true;
+            _telemetry = new SystemTelemetryService();
+            _telemetry.SamplesUpdated += ApplyTelemetrySamples;
+            _telemetry.Start();
         };
         SizeChanged += (_, _) => SaveSettingsIfReady();
         LocationChanged += (_, _) => SaveSettingsIfReady();
@@ -61,6 +65,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             SaveSettings();
+            _telemetry?.Dispose();
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         };
     }
@@ -203,6 +208,18 @@ public partial class MainWindow : Window
             Left = value == "Слева" ? area.Left + 18 : area.Right - Width - 18;
             SaveSettingsIfReady();
         }
+        else if (key == "performance.interval" && _telemetry is not null)
+        {
+            var milliseconds = value switch { "500 мс" => 500, "2000 мс" => 2000, "5000 мс" => 5000, _ => 1000 };
+            _telemetry.SetInterval(TimeSpan.FromMilliseconds(milliseconds));
+        }
+    }
+
+    private void ApplyTelemetrySamples(IReadOnlyDictionary<string, MetricSample> samples)
+    {
+        foreach (var metric in Metrics)
+            if (samples.TryGetValue(metric.Id, out var sample))
+                metric.Update(sample);
     }
 
     private void ApplySensorVisibility(string sensorId, bool visible)
