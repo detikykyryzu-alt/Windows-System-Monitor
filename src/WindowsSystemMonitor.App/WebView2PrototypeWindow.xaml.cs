@@ -40,8 +40,6 @@ public partial class WebView2PrototypeWindow : Window
     private bool hiddenForFullscreen;
     private bool hiddenByUser;
     private bool telemetryPausedForFullscreen;
-    private bool autoGameProfileActive;
-    private string profileBeforeAutoGame = "Рабочий стол";
     private IntPtr windowHandle;
     private System.Windows.Interop.HwndSource? windowSource;
     private bool hotkeyRegistered;
@@ -1092,15 +1090,15 @@ public partial class WebView2PrototypeWindow : Window
                         "document.getElementById('settingsPanel').hidden = false; document.querySelector('[data-tab=sensors]').click();");
                 break;
 
-            case "profiles.export":
+            case "settings.export":
                 ExportSettingsHub();
                 break;
 
-            case "profiles.import":
+            case "settings.import":
                 ImportSettingsHub();
                 break;
 
-            case "profiles.resetNow":
+            case "settings.resetNow":
                 ResetSettingsHub();
                 break;
 
@@ -1384,14 +1382,6 @@ public partial class WebView2PrototypeWindow : Window
                     ApplyDisplayTarget();
                 break;
 
-            case "profiles.active":
-                ApplyBuiltInProfile(value);
-                break;
-
-            case "profiles.auto":
-                UpdateFullscreenBehavior();
-                break;
-
             case "performance.interval":
                 SaveSettingsHubValue("performance.budget", "Пользовательский");
                 telemetry?.SetInterval(TimeSpan.FromMilliseconds(ReadPollingInterval(LoadSettingsHub())));
@@ -1478,66 +1468,6 @@ public partial class WebView2PrototypeWindow : Window
             CreateTrayIcon();
     }
 
-    private void ApplyBuiltInProfile(string profile)
-    {
-        var defaults = DefaultSensorCatalog.Create();
-        var hardware = telemetry?.SensorCatalog ?? Array.Empty<HardwareSensorDescriptor>();
-        var allIds = defaults.Select(sensor => sensor.Id)
-            .Concat(hardware.Select(sensor => sensor.Id))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-
-        var visible = profile switch
-        {
-            "Игровой" => new HashSet<string>(new[]
-            {
-                "cpu.temperature", "cpu.load", "gpu.temperature", "gpu.load",
-                "gpu.memory", "memory.usage"
-            }, StringComparer.Ordinal),
-            "Компактный" => new HashSet<string>(new[]
-            {
-                "cpu.load", "gpu.load", "memory.usage", "network.throughput"
-            }, StringComparer.Ordinal),
-            "Расширенный мониторинг" => new HashSet<string>(allIds, StringComparer.Ordinal),
-            _ => new HashSet<string>(defaults.Select(sensor => sensor.Id), StringComparer.Ordinal)
-        };
-
-        if (profile is "Игровой" or "Рабочий стол")
-        {
-            foreach (var fan in hardware.Where(sensor =>
-                         sensor.SensorType.Equals("Fan", StringComparison.OrdinalIgnoreCase)))
-                visible.Add(fan.Id);
-        }
-
-        var updates = allIds.ToDictionary(
-            id => $"sensors.visible.{id}",
-            id => visible.Contains(id).ToString(),
-            StringComparer.Ordinal);
-        updates["profiles.active"] = profile;
-        SaveSettingsHubValues(updates);
-        PublishSamples();
-    }
-
-    private static void SaveSettingsHubValues(IReadOnlyDictionary<string, string> updates)
-    {
-        try
-        {
-            var settings = LoadSettingsHub();
-            foreach (var pair in updates)
-                settings[pair.Key] = pair.Value;
-
-            Directory.CreateDirectory(Path.GetDirectoryName(SettingsHubPath)!);
-            var temporaryPath = SettingsHubPath + ".profiles.tmp";
-            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings,
-                new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temporaryPath, SettingsHubPath, true);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-        {
-            System.Diagnostics.Debug.WriteLine("Не удалось сохранить настройки профиля: " + error.Message);
-        }
-    }
-
     private void InitializeHotkey()
     {
         windowHandle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
@@ -1614,20 +1544,6 @@ public partial class WebView2PrototypeWindow : Window
         var hideInFullscreen = fullscreen &&
             (!settings.TryGetValue("behavior.fullscreen", out var hideValue) ||
              !bool.TryParse(hideValue, out var hideEnabled) || hideEnabled);
-
-        var autoProfile = settings.TryGetValue("profiles.auto", out var autoProfileValue) &&
-                          bool.TryParse(autoProfileValue, out var isAutoProfileEnabled) && isAutoProfileEnabled;
-        if (autoProfile && fullscreen && !autoGameProfileActive)
-        {
-            profileBeforeAutoGame = settings.GetValueOrDefault("profiles.active", "Рабочий стол");
-            autoGameProfileActive = true;
-            ApplyBuiltInProfile("Игровой");
-        }
-        else if ((!autoProfile || !fullscreen) && autoGameProfileActive)
-        {
-            autoGameProfileActive = false;
-            ApplyBuiltInProfile(profileBeforeAutoGame);
-        }
 
         if (hideInFullscreen && IsVisible)
         {
