@@ -491,6 +491,9 @@
     if (catalogVisible) renderCatalog();
   }
 
+  document.getElementById("openSettingsHub").addEventListener("click", () => {
+    postToHost({ type: "openSettingsHub" });
+  });
   document.getElementById("settingsButton").addEventListener("click", () => {
     settingsPanel.hidden = !settingsPanel.hidden;
     if (!settingsPanel.hidden && catalogVisible) renderCatalog();
