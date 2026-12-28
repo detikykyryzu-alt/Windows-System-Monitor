@@ -80,6 +80,8 @@ public partial class MainWindow : Window
             if (LoadBooleanSetting("general.start"))
                 ApplyStartupSetting(true);
             SetTrayIcon(LoadBooleanSetting("general.tray", fallback: true));
+            if (Environment.GetCommandLineArgs().Contains("--start-hidden", StringComparer.Ordinal))
+                Hide();
             ApplyResponsiveLayout();
             _isReady = true;
             _telemetry = new SystemTelemetryService();
@@ -694,6 +696,12 @@ public partial class MainWindow : Window
         else if (key == "general.start" && bool.TryParse(value, out var startWithWindows))
         {
             ApplyStartupSetting(startWithWindows);
+        }
+        else if (key == "general.login" && LoadBooleanSetting("general.start"))
+        {
+            // Keep the per-user startup command in sync: the app can start hidden
+            // in the tray without changing how a manual launch behaves.
+            ApplyStartupSetting(true);
         }
         else if (key == "general.tray" && bool.TryParse(value, out var trayEnabled))
         {
