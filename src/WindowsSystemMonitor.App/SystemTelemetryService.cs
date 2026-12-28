@@ -21,6 +21,7 @@ public sealed class SystemTelemetryService : IDisposable
 
     public IReadOnlyList<HardwareSensorDescriptor> SensorCatalog => hardware?.SensorCatalog ?? Array.Empty<HardwareSensorDescriptor>();
     public string? LastError { get; private set; }
+    public string HardwareProviderStatus => hardware?.Status ?? "LibreHardwareMonitor: ещё не инициализирован";
 
     public Task<IReadOnlyList<HardwareSensorDescriptor>> RefreshSensorCatalogAsync()
     {
