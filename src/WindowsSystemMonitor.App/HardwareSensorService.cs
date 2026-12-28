@@ -118,14 +118,16 @@ public sealed class HardwareSensorService : IDisposable
                               sensor.Name.Contains("D3D", StringComparison.OrdinalIgnoreCase)))
                         gpuLoads.Add(value);
                     else if (isGpu && sensor.Name.Contains("memory", StringComparison.OrdinalIgnoreCase) &&
-                             (sensor.Name.Contains("used", StringComparison.OrdinalIgnoreCase) ||
-                              sensor.Name.Contains("dedicated", StringComparison.OrdinalIgnoreCase)) &&
+                             sensor.Name.Contains("used", StringComparison.OrdinalIgnoreCase) &&
                              !sensor.Name.Contains("free", StringComparison.OrdinalIgnoreCase) &&
                              !sensor.Name.Contains("total", StringComparison.OrdinalIgnoreCase) &&
                              (sensorType == "Data" || sensorType == "SmallData"))
                         gpuMemoryGb.Add(sensorType == "SmallData" ? value / 1024f : value);
 
-                    if (isStorage && sensorType == "Temperature")
+                    if (isStorage && sensorType == "Temperature" &&
+                        !sensor.Name.Contains("warning", StringComparison.OrdinalIgnoreCase) &&
+                        !sensor.Name.Contains("critical", StringComparison.OrdinalIgnoreCase) &&
+                        !sensor.Name.Contains("threshold", StringComparison.OrdinalIgnoreCase))
                         storageTemperatures.Add(value);
                     if (sensorType == "Fan" && value > 0)
                         fanSpeeds.Add(value);
