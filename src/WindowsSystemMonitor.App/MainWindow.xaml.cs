@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private bool _hiddenForFullscreen;
     private bool _telemetryPausedForFullscreen;
     private bool _displayEventsSubscribed;
+    private static readonly object DiagnosticLogSync = new();
     private bool _autoGameProfileActive;
     private string _profileBeforeAutoGame = "Рабочий стол";
     private const int GlobalHotkeyId = 0x4B41;
@@ -87,6 +88,8 @@ public partial class MainWindow : Window
             _isReady = true;
             _telemetry = new SystemTelemetryService();
             _telemetry.SamplesUpdated += ApplyTelemetrySamples;
+            _telemetry.ErrorOccurred += OnTelemetryError;
+            WriteDiagnosticLog("INFO", "Приложение запущено.");
             var interval = LoadStringSetting("performance.interval", "1000 мс") switch
             {
                 "500 мс" => 500, "2000 мс" => 2000, "5000 мс" => 5000, _ => 1000
@@ -117,6 +120,9 @@ public partial class MainWindow : Window
         {
             SaveSettings();
             _fullscreenWatcher.Stop();
+            if (_telemetry is not null)
+                _telemetry.ErrorOccurred -= OnTelemetryError;
+            WriteDiagnosticLog("INFO", "Приложение завершает работу.");
             _telemetry?.Dispose();
             SetTrayIcon(false);
             ApplyHotkeySetting("Отключены");
@@ -383,6 +389,7 @@ public partial class MainWindow : Window
             !LoadBooleanSetting("display.reflow", fallback: true))
             return;
 
+        WriteDiagnosticLog("INFO", "Обнаружено изменение конфигурации дисплеев.");
         Dispatcher.BeginInvoke(new Action(() =>
         {
             ApplyAdaptiveBounds(initial: false);
@@ -402,6 +409,52 @@ public partial class MainWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();
 
+
+    private static string DiagnosticLogPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "WindowsSystemMonitor", "Logs", "application.log");
+
+    private void OnTelemetryError(string message) =>
+        WriteDiagnosticLog("ERROR", message);
+
+    private void WriteDiagnosticLog(string level, string message, bool force = false)
+    {
+        if (!force && !LoadBooleanSetting("diagnostics.log", fallback: true))
+            return;
+
+        try
+        {
+            lock (DiagnosticLogSync)
+            {
+                var directory = Path.GetDirectoryName(DiagnosticLogPath)!;
+                Directory.CreateDirectory(directory);
+                if (File.Exists(DiagnosticLogPath) && new FileInfo(DiagnosticLogPath).Length >= 1_000_000)
+                    File.Move(DiagnosticLogPath, DiagnosticLogPath + ".1", true);
+
+                var safeMessage = message.Replace("\r", " ").Replace("\n", " ");
+                File.AppendAllText(DiagnosticLogPath,
+                    $"{DateTimeOffset.Now:O}\t{level}\t{safeMessage}{Environment.NewLine}");
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Logging must never interrupt monitoring or recursively report its own failure.
+        }
+    }
+
+    private static string[] ReadDiagnosticLogTail(int maxLines)
+    {
+        try
+        {
+            if (!File.Exists(DiagnosticLogPath))
+                return Array.Empty<string>();
+            return File.ReadAllLines(DiagnosticLogPath).Take(Math.Clamp(maxLines, 1, 500)).ToArray();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return Array.Empty<string>();
+        }
+    }
 
     private void ExportDiagnosticsReport()
     {
@@ -486,6 +539,8 @@ public partial class MainWindow : Window
                     HardwareProvider = _telemetry?.HardwareProviderStatus
                 };
             }
+            if (Enabled("diagnostics.log"))
+                report["RecentLog"] = ReadDiagnosticLogTail(200);
 
             File.WriteAllText(dialog.FileName,
                 JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
@@ -845,6 +900,10 @@ public partial class MainWindow : Window
         else if (key == "diagnostics.report")
         {
             ExportDiagnosticsReport();
+        }
+        else if (key == "diagnostics.log" && bool.TryParse(value, out var loggingEnabled))
+        {
+            WriteDiagnosticLog("INFO", loggingEnabled ? "Журнал включён." : "Журнал выключен.", force: true);
         }
         else if (key == "profiles.active")
         {
