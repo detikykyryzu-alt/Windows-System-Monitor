@@ -93,7 +93,7 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if (CurUninstallStep = usPostUninstall) and RemoveUserData then
   begin
-    DelTree(ExpandConstant('{userappdata}\\WindowsSystemMonitor'), True, True, True);
-    DelTree(ExpandConstant('{localappdata}\\WindowsSystemMonitor'), True, True, True);
+    DelTree(ExpandConstant('{userappdata}\WindowsSystemMonitor'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\WindowsSystemMonitor'), True, True, True);
   end;
 end;
