@@ -188,6 +188,10 @@ public partial class MainWindow : Window
         {
             ApplyBuiltInProfile(value);
         }
+        else if (key is "profiles.export" or "profiles.import" or "profiles.resetNow")
+        {
+            HandleProfileAction(key);
+        }
         else if (key == "appearance.theme")
         {
             ApplyTheme(value, LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
@@ -271,6 +275,84 @@ public partial class MainWindow : Window
         if (visible)
             _settings.HiddenMetricIds.RemoveAll(id => id == sensorId);
         SaveSettingsIfReady();
+    }
+
+    private static string SettingsHubPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "WindowsSystemMonitor", "settings-hub.json");
+
+    private void HandleProfileAction(string action)
+    {
+        if (action == "profiles.export")
+        {
+            var dialog = new SaveFileDialog { Title = "Экспорт настроек", Filter = "JSON (*.json)|*.json", FileName = "WindowsSystemMonitor-settings.json" };
+            if (dialog.ShowDialog(this) != true) return;
+            try
+            {
+                File.WriteAllText(dialog.FileName, File.Exists(SettingsHubPath)
+                    ? File.ReadAllText(SettingsHubPath) : "{}");
+                MessageBox.Show(this, "Настройки экспортированы.", "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(this, "Не удалось экспортировать настройки: " + error.Message, "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            return;
+        }
+
+        if (action == "profiles.import")
+        {
+            var dialog = new OpenFileDialog { Title = "Импорт настроек", Filter = "JSON (*.json)|*.json" };
+            if (dialog.ShowDialog(this) != true) return;
+            try
+            {
+                var imported = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(dialog.FileName))
+                    ?? throw new InvalidDataException("Файл не содержит корректный объект настроек.");
+                Directory.CreateDirectory(Path.GetDirectoryName(SettingsHubPath)!);
+                File.WriteAllText(SettingsHubPath, JsonSerializer.Serialize(imported, new JsonSerializerOptions { WriteIndented = true }));
+                foreach (var pair in imported.Where(pair => pair.Key != "profiles.active" && !pair.Key.StartsWith("sensors.visible.", StringComparison.Ordinal)))
+                    ApplySettingsHubValue(pair.Key, pair.Value);
+                if (imported.TryGetValue("profiles.active", out var profile))
+                    ApplySettingsHubValue("profiles.active", profile);
+                foreach (var pair in imported.Where(pair => pair.Key.StartsWith("sensors.visible.", StringComparison.Ordinal)))
+                    ApplySettingsHubValue(pair.Key, pair.Value);
+                MessageBox.Show(this, "Настройки импортированы и применены.", "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+            {
+                MessageBox.Show(this, "Не удалось импортировать настройки: " + error.Message, "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            return;
+        }
+
+        if (action == "profiles.resetNow")
+        {
+            var confirm = MessageBox.Show(this, "Сбросить настройки и расположение виджета к значениям по умолчанию?",
+                "Сброс настроек", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes) return;
+            try
+            {
+                if (File.Exists(SettingsHubPath)) File.Delete(SettingsHubPath);
+                if (File.Exists(SettingsPath)) File.Delete(SettingsPath);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(this, "Не удалось сбросить файлы настроек: " + error.Message, "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            _settings = new WidgetSettings { HasSensorVisibility = true };
+            Metrics.Clear();
+            foreach (var sensor in DefaultSensorCatalog.Create())
+                Metrics.Add(new MetricRow(sensor.Id, sensor.DisplayName, GetCategoryName(sensor.Category), sensor.Unit));
+            _dragLocked = false;
+            Topmost = false;
+            MetricsList.Opacity = 1;
+            ApplyTheme("Тёмная", "Сине-фиолетовый");
+            ApplyAdaptiveBounds(initial: true);
+            _settings.Width = Width; _settings.Height = Height; _settings.Left = Left; _settings.Top = Top;
+            SaveSettings();
+        }
     }
 
     private void ApplyBuiltInProfile(string profile)
