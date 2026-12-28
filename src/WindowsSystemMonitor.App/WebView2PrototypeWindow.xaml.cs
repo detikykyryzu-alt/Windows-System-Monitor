@@ -987,7 +987,7 @@ public partial class WebView2PrototypeWindow : Window
             case "sensors.openCatalog":
                 if (Browser.CoreWebView2 is not null)
                     _ = Browser.CoreWebView2.ExecuteScriptAsync(
-                        "document.getElementById('settingsPanel').hidden = false; document.querySelector('[data-tab=\\\"sensors\\\"]').click();");
+                        "document.getElementById('settingsPanel').hidden = false; document.querySelector('[data-tab=sensors]').click();");
                 break;
 
             case "profiles.export":
