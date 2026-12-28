@@ -960,10 +960,173 @@ public partial class WebView2PrototypeWindow : Window
         PublishSamples();
     }
 
+    private void HandleSettingsHubAction(string key)
+    {
+        switch (key)
+        {
+            case "sensors.openCatalog":
+                if (Browser.CoreWebView2 is not null)
+                    _ = Browser.CoreWebView2.ExecuteScriptAsync(
+                        "document.getElementById('settingsPanel').hidden = false; document.querySelector('[data-tab=\\\"sensors\\\"]').click();");
+                break;
+
+            case "profiles.export":
+                ExportSettingsHub();
+                break;
+
+            case "profiles.import":
+                ImportSettingsHub();
+                break;
+
+            case "profiles.resetNow":
+                ResetSettingsHub();
+                break;
+
+            case "diagnostics.report":
+                ExportDiagnosticsReport();
+                break;
+        }
+    }
+
+    private void ExportSettingsHub()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Экспорт настроек Windows System Monitor",
+            Filter = "Файл настроек (*.json)|*.json",
+            FileName = "WindowsSystemMonitor-settings.json",
+            AddExtension = true,
+            DefaultExt = ".json"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(LoadSettingsHub(),
+                new JsonSerializerOptions { WriteIndented = true }));
+            MessageBox.Show(this, "Настройки экспортированы.", "Windows System Monitor",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, "Не удалось экспортировать настройки: " + error.Message,
+                "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ImportSettingsHub()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Импорт настроек Windows System Monitor",
+            Filter = "Файл настроек (*.json)|*.json",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var imported = JsonSerializer.Deserialize<Dictionary<string, string>>(
+                File.ReadAllText(dialog.FileName));
+            if (imported is null)
+                throw new JsonException("Файл не содержит настроек.");
+
+            SaveSettingsHubValues(imported);
+            foreach (var pair in imported)
+                ApplySettingsHubChange(pair.Key, pair.Value);
+            MessageBox.Show(this, "Настройки импортированы.", "Windows System Monitor",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            MessageBox.Show(this, "Не удалось импортировать настройки: " + error.Message,
+                "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ResetSettingsHub()
+    {
+        var settings = LoadSettingsHub();
+        var confirm = !settings.TryGetValue("profiles.reset", out var confirmValue) ||
+                      !bool.TryParse(confirmValue, out var confirmEnabled) || confirmEnabled;
+        if (confirm && MessageBox.Show(this,
+                "Сбросить все настройки Windows System Monitor к значениям по умолчанию?",
+                "Сброс настроек", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            if (File.Exists(SettingsHubPath))
+                File.Delete(SettingsHubPath);
+            Topmost = false;
+            dragLocked = false;
+            ResizeMode = System.Windows.ResizeMode.CanResize;
+            hardwareEnabled = true;
+            telemetry?.SetHardwareEnabled(true);
+            SetTrayIcon(true);
+            ApplyDisplayTarget();
+            PublishSamples();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, "Не удалось сбросить настройки: " + error.Message,
+                "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ExportDiagnosticsReport()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Сохранить диагностический отчёт",
+            Filter = "Диагностический отчёт (*.json)|*.json",
+            FileName = $"WindowsSystemMonitor-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.json",
+            AddExtension = true,
+            DefaultExt = ".json"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var report = new
+            {
+                generatedAt = DateTimeOffset.Now,
+                application = typeof(WebView2PrototypeWindow).Assembly.GetName().Version?.ToString(),
+                operatingSystem = Environment.OSVersion.ToString(),
+                framework = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
+                architecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
+                displays = GetDisplayOptions(),
+                settings = LoadSettingsHub(),
+                sensors = telemetry?.SensorCatalog.Select(sensor => new
+                {
+                    sensor.Id, sensor.DisplayName, sensor.HardwareName, sensor.SensorType,
+                    sensor.Category, sensor.Unit
+                }).ToArray() ?? Array.Empty<object>(),
+                latestSamples
+            };
+            File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(report,
+                new JsonSerializerOptions { WriteIndented = true }));
+            MessageBox.Show(this, "Диагностический отчёт сохранён.", "Windows System Monitor",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, "Не удалось сохранить отчёт: " + error.Message,
+                "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void ApplySettingsHubChange(string key, string value)
     {
         if (value == "execute")
+        {
+            HandleSettingsHubAction(key);
             return;
+        }
 
         var settings = LoadSettingsHub();
         switch (key)
@@ -1154,15 +1317,22 @@ public partial class WebView2PrototypeWindow : Window
 
     private static void SaveSettingsHubValues(IReadOnlyDictionary<string, string> updates)
     {
-        var settings = LoadSettingsHub();
-        foreach (var pair in updates)
-            settings[pair.Key] = pair.Value;
+        try
+        {
+            var settings = LoadSettingsHub();
+            foreach (var pair in updates)
+                settings[pair.Key] = pair.Value;
 
-        Directory.CreateDirectory(Path.GetDirectoryName(SettingsHubPath)!);
-        var temporaryPath = SettingsHubPath + ".profiles.tmp";
-        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings,
-            new JsonSerializerOptions { WriteIndented = true }));
-        File.Move(temporaryPath, SettingsHubPath, true);
+            Directory.CreateDirectory(Path.GetDirectoryName(SettingsHubPath)!);
+            var temporaryPath = SettingsHubPath + ".profiles.tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings,
+                new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporaryPath, SettingsHubPath, true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            System.Diagnostics.Debug.WriteLine("Не удалось сохранить настройки профиля: " + error.Message);
+        }
     }
 
     private void UpdateFullscreenBehavior()
