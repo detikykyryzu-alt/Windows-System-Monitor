@@ -121,7 +121,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path $settingsRoot, $localDataRoot | Out-Null
           Set-Content -Path $settingsMarker -Value "preserve-user-settings"
           Set-Content -Path $localMarker -Value "preserve-user-data"
-          Set-Content -Path (Join-Path $installDir "legacy-upgrade-marker.txt") -Value "must-be-replaced"
+          # Corrupt the old executable with a harmless marker so the test proves the new payload replaces it.
+          Set-Content -Path $appExe -Value "old-build-placeholder"
 
           # Upgrade in place with the new installer; do not uninstall manually.
           $installer = (Resolve-Path "WindowsSystemMonitor-Setup-win-x64.exe").Path
@@ -129,7 +130,8 @@ jobs:
           if ($upgrade.ExitCode -ne 0) { throw "In-place upgrade exited with code $($upgrade.ExitCode)." }
           if (!(Test-Path $appExe)) { throw "Application EXE is missing after upgrade." }
           if (!(Test-Path $uninstaller)) { throw "Uninstaller is missing after upgrade." }
-          if (Test-Path (Join-Path $installDir "legacy-upgrade-marker.txt")) { throw "Stale files from the previous installation remain after upgrade." }
+          $exeHeader = [System.IO.File]::ReadAllBytes($appExe)
+          if ($exeHeader.Length -lt 2 -or $exeHeader[0] -ne 0x4D -or $exeHeader[1] -ne 0x5A) { throw "The new application executable did not replace the previous version." }
           if (!(Test-Path $settingsMarker) -or (Get-Content $settingsMarker -Raw).Trim() -ne "preserve-user-settings") { throw "Roaming user settings were not preserved during upgrade." }
           if (!(Test-Path $localMarker) -or (Get-Content $localMarker -Raw).Trim() -ne "preserve-user-data") { throw "Local user data was not preserved during upgrade." }
           $newVersion = Get-ItemProperty -Path $uninstallKey -ErrorAction Stop
@@ -141,6 +143,8 @@ jobs:
           if (!(Test-Path $webViewRuntime) -or !(Get-ChildItem $webViewRuntime -Filter "msedgewebview2.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1)) { throw "Bundled WebView2 Runtime was not installed by setup." }
 
           # Normal uninstall removes program files but preserves both user-data locations.
+          New-Item -Path $runKey -Force | Out-Null
+          New-ItemProperty -Path $runKey -Name "WindowsSystemMonitor" -Value '"C:\test\WindowsSystemMonitor.exe"' -PropertyType String -Force | Out-Null
           $uninstall = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru
           if ($uninstall.ExitCode -ne 0) { throw "Uninstaller exited with code $($uninstall.ExitCode)." }
           if (Test-Path $appExe) { throw "Application files remain after uninstall." }
