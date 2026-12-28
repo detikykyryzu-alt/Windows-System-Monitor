@@ -192,6 +192,28 @@ public partial class MainWindow : Window
         foreach (var card in FindVisualChildren<Border>(MetricsList))
             card.Padding = new Thickness(cardPadding * densityScale, cardPadding * densityScale,
                 cardPadding * densityScale, cardPadding * densityScale);
+
+        ApplyGraphSettings();
+    }
+
+    private void ApplyGraphSettings()
+    {
+        var period = LoadStringSetting("cards.period", "60 секунд") switch
+        {
+            "30 секунд" => TimeSpan.FromSeconds(30),
+            "5 минут" => TimeSpan.FromMinutes(5),
+            "15 минут" => TimeSpan.FromMinutes(15),
+            _ => TimeSpan.FromMinutes(1)
+        };
+        var interval = LoadStringSetting("performance.graph", "1 секунда") switch
+        {
+            "500 мс" => TimeSpan.FromMilliseconds(500),
+            "2 секунды" => TimeSpan.FromSeconds(2),
+            "5 секунд" => TimeSpan.FromSeconds(5),
+            _ => TimeSpan.FromSeconds(1)
+        };
+        foreach (var metric in Metrics)
+            metric.SetHistoryConfiguration(period, interval);
     }
 
     private bool IsWorkAreaConstraintEnabled() =>
@@ -848,6 +870,10 @@ public partial class MainWindow : Window
         else if (key is "cards.icon" or "cards.title" or "cards.unit" or "cards.graph")
         {
             ApplyCardContentSettings();
+        }
+        else if (key is "cards.period" or "performance.graph")
+        {
+            ApplyGraphSettings();
         }
         else if (key == "cards.density")
         {
