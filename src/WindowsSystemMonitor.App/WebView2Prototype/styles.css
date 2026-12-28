@@ -144,6 +144,13 @@ body {
   cursor: pointer;
 }
 .catalog-item input { margin: 0; accent-color: #a394ff; }
+.catalog-threshold { grid-column: 1 / -1; min-width: 0; margin-left: 22px; }
+.catalog-threshold summary { color: #91a2bd; font-size: 9px; cursor: pointer; }
+.catalog-threshold-editor { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 5px; margin-top: 6px; }
+.catalog-threshold-editor input { min-width: 0; width: 100%; padding: 5px; border: 1px solid rgba(173,193,228,.19); border-radius: 5px; color: #e8efff; background: rgba(7,13,25,.68); font: inherit; font-size: 9px; }
+.catalog-threshold-editor button { padding: 4px 6px; border: 1px solid rgba(157,181,232,.25); border-radius: 5px; color: #e8efff; background: rgba(104,127,174,.22); font: inherit; font-size: 9px; cursor: pointer; }
+.metric-card.threshold-alert { border-color: rgba(236, 170, 82, .85); box-shadow: inset 0 0 0 1px rgba(236,170,82,.16); }
+.metric-card.threshold-alert .metric-state { color: #f0b66b; }
 .catalog-item-name { overflow: hidden; color: #dce6f7; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .catalog-item-meta { overflow: hidden; margin-top: 2px; color: #8293ad; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .metrics { display: flex; flex-direction: column; gap: var(--card-gap); }
