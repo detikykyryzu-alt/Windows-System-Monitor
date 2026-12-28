@@ -72,6 +72,9 @@ body {
 .settings-panel {
   margin: 0 0 9px;
   padding: 10px;
+  max-height: calc(100vh - 62px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   border: 1px solid rgba(177, 198, 235, var(--border-alpha));
   border-radius: calc(var(--card-radius) + 1px);
   background: rgba(21, 30, 48, .97);
