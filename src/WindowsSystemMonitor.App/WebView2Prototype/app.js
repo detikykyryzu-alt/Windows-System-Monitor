@@ -73,8 +73,6 @@
 
   function normalizeOrder() {
     const knownIds = allMetrics.map(metric => metric.id);
-    const knownSet = new Set(knownIds);
-    orderedIds = orderedIds.filter(id => knownSet.has(id));
     for (const id of knownIds) {
       if (!orderedIds.includes(id)) orderedIds.push(id);
     }
