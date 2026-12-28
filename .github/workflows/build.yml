@@ -70,15 +70,15 @@ jobs:
           New-Item -ItemType Directory -Force -Path $settingsRoot | Out-Null
           $settingsMarker = Join-Path $settingsRoot "installer-preservation-test.txt"
           Set-Content -Path $settingsMarker -Value "preserve-user-settings"
-          $runKey = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+          $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
           New-Item -Path $runKey -Force | Out-Null
-          New-ItemProperty -Path $runKey -Name "WindowsSystemMonitor" -Value '"C:\\test\\WindowsSystemMonitor.exe"' -PropertyType String -Force | Out-Null
+          New-ItemProperty -Path $runKey -Name "WindowsSystemMonitor" -Value '"C:\test\WindowsSystemMonitor.exe"' -PropertyType String -Force | Out-Null
 
           $installer = Resolve-Path "WindowsSystemMonitor-Setup-win-x64.exe"
           $install = Start-Process -FilePath $installer -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-") -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Installer exited with code $($install.ExitCode)." }
 
-          $installDir = Join-Path $env:LOCALAPPDATA "Programs\\Windows System Monitor"
+          $installDir = Join-Path $env:LOCALAPPDATA "Programs\Windows System Monitor"
           $appExe = Join-Path $installDir "WindowsSystemMonitor.exe"
           $uninstaller = Join-Path $installDir "unins000.exe"
           if (!(Test-Path $appExe)) { throw "Installed application EXE was not found." }
