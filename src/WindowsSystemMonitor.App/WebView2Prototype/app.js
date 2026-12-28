@@ -640,13 +640,14 @@
       const message = event.data;
       if (message.type === "telemetry") {
         const previousSignature = catalogSignature;
+        const previousSettingsSignature = lastSettingsSignature;
         allMetrics = Array.isArray(message.metrics) ? message.metrics : [];
         metricsById = new Map(allMetrics.map(metric => [metric.id, metric]));
         catalogSignature = allMetrics.map(metric =>
           [metric.id, metric.visible, metric.name, metric.available].join(":")).join("|");
         applyAppearanceSettings(message.settings);
         updateDisplayControls(message.displays, message.settings);
-        if (catalogSignature !== previousSignature) {
+        if (catalogSignature !== previousSignature || lastSettingsSignature !== previousSettingsSignature) {
           renderCategoryOptions();
           renderCards();
           if (catalogVisible) renderCatalog();
