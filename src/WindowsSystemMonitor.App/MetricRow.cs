@@ -14,6 +14,8 @@ public sealed class MetricRow(string id, string name, string category, string un
     private TimeSpan historyPeriod = TimeSpan.FromSeconds(60);
     private TimeSpan sampleInterval = TimeSpan.FromSeconds(1);
     private DateTimeOffset? lastGraphSample;
+    private bool isAvailable;
+    private bool showUnavailable = true;
     private string value = "—";
     private string state = "Источник данных ещё не подключён";
     private readonly Queue<(DateTimeOffset Timestamp, double Value)> history = new();
@@ -24,6 +26,7 @@ public sealed class MetricRow(string id, string name, string category, string un
     public string Unit { get; } = unit;
     public string Value { get => value; private set => SetField(ref this.value, value); }
     public string State { get => state; private set => SetField(ref this.state, value); }
+    public Visibility CardVisibility => isAvailable || showUnavailable ? Visibility.Visible : Visibility.Collapsed;
     public PointCollection TrendPoints { get; private set; } = [];
 
     public string IconGlyph => Id switch
@@ -48,6 +51,13 @@ public sealed class MetricRow(string id, string name, string category, string un
     };
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    public void SetShowUnavailable(bool show)
+    {
+        if (showUnavailable == show) return;
+        showUnavailable = show;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardVisibility)));
+    }
+
     public void SetHistoryConfiguration(TimeSpan period, TimeSpan interval)
     {
         historyPeriod = TimeSpan.FromSeconds(Math.Clamp(period.TotalSeconds, 10, 3600));
@@ -58,6 +68,8 @@ public sealed class MetricRow(string id, string name, string category, string un
 
     public void Update(MetricSample sample)
     {
+        isAvailable = true;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardVisibility)));
         Value = sample.Value;
         State = sample.State;
         if (double.TryParse(sample.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var numeric) ||
@@ -86,6 +98,8 @@ public sealed class MetricRow(string id, string name, string category, string un
 
     public void MarkUnavailable(string reason = "Датчик не обнаружен или временно недоступен")
     {
+        isAvailable = false;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardVisibility)));
         Value = "—";
         State = reason;
         history.Clear();
