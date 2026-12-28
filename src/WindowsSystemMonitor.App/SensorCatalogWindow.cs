@@ -130,11 +130,18 @@ public sealed class SensorCatalogWindow : Window
     private void SetVisibility(string id, bool visible)
     {
         var key = $"sensors.visible.{id}";
-        settings[key] = visible ? "true" : "false";
         try
         {
+            // Merge current settings to preserve changes made by the settings hub.
+            var latest = LoadSettings();
+            settings.Clear();
+            foreach (var pair in latest)
+                settings[pair.Key] = pair.Value;
+            settings[key] = visible ? "true" : "false";
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+            var temporaryPath = SettingsPath + ".tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporaryPath, SettingsPath, true);
             changed?.Invoke(key, visible ? "true" : "false");
             var enabledCount = sensors.Count(sensor =>
                 settings.TryGetValue($"sensors.visible.{sensor.Id}", out var value) &&
