@@ -104,7 +104,9 @@ public sealed class HardwareSensorService : IDisposable
                         descriptor.Unit,
                         $"{hardware.Name} • {sensorType}");
 
-                    if (isCpu && sensorType == "Temperature")
+                    if (isCpu && sensorType == "Temperature" &&
+                        !sensor.Name.Contains("Distance to TjMax", StringComparison.OrdinalIgnoreCase) &&
+                        !sensor.Name.Contains("TjMax Distance", StringComparison.OrdinalIgnoreCase))
                         cpuTemperatures.Add(value);
                     else if (isCpu && sensorType == "Clock")
                         cpuClocks.Add(value);
@@ -116,6 +118,10 @@ public sealed class HardwareSensorService : IDisposable
                               sensor.Name.Contains("D3D", StringComparison.OrdinalIgnoreCase)))
                         gpuLoads.Add(value);
                     else if (isGpu && sensor.Name.Contains("memory", StringComparison.OrdinalIgnoreCase) &&
+                             (sensor.Name.Contains("used", StringComparison.OrdinalIgnoreCase) ||
+                              sensor.Name.Contains("dedicated", StringComparison.OrdinalIgnoreCase)) &&
+                             !sensor.Name.Contains("free", StringComparison.OrdinalIgnoreCase) &&
+                             !sensor.Name.Contains("total", StringComparison.OrdinalIgnoreCase) &&
                              (sensorType == "Data" || sensorType == "SmallData"))
                         gpuMemoryGb.Add(sensorType == "SmallData" ? value / 1024f : value);
 
