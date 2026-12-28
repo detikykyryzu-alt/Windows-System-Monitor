@@ -50,6 +50,19 @@ public sealed class SystemTelemetryService : IDisposable
         _ = PollAsync();
     }
 
+    public void Pause()
+    {
+        timer.Stop();
+    }
+
+    public void Resume()
+    {
+        if (disposed)
+            return;
+        timer.Start();
+        _ = PollAsync();
+    }
+
     public void Dispose()
     {
         disposed = true;
