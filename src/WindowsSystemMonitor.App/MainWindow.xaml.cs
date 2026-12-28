@@ -195,8 +195,30 @@ public partial class MainWindow : Window
     }
 
     private bool IsWorkAreaConstraintEnabled() =>
-        LoadBooleanSetting("layout.workarea", fallback: true) ||
-        LoadBooleanSetting("display.workarea", fallback: true);
+        LoadBooleanSetting("display.workarea",
+            fallback: LoadBooleanSetting("layout.workarea", fallback: true));
+
+    private static void SaveSettingsHubValue(string key, string value)
+    {
+        try
+        {
+            var settings = File.Exists(SettingsHubPath)
+                ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(SettingsHubPath))
+                    ?? new Dictionary<string, string>(StringComparer.Ordinal)
+                : new Dictionary<string, string>(StringComparer.Ordinal);
+            settings[key] = value;
+            Directory.CreateDirectory(Path.GetDirectoryName(SettingsHubPath)!);
+            var temporaryPath = SettingsHubPath + ".tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings,
+                new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporaryPath, SettingsHubPath, true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            MessageBox.Show("Не удалось синхронизировать настройки рабочей области: " + error.Message,
+                "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 
     private void SetDisplayChangeMonitoring(bool enabled)
     {
@@ -858,6 +880,8 @@ public partial class MainWindow : Window
         }
         else if (key is "display.workarea" or "layout.workarea")
         {
+            var aliasKey = key == "display.workarea" ? "layout.workarea" : "display.workarea";
+            SaveSettingsHubValue(aliasKey, value);
             if (IsWorkAreaConstraintEnabled())
                 ApplyAdaptiveBounds(initial: false);
         }
