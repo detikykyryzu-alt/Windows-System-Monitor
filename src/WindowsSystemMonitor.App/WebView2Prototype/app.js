@@ -244,7 +244,9 @@
           points.push({ time: now, value: numeric });
           const cutoff = now - displaySettings.historyPeriodSeconds * 1000;
           while (points.length && points[0].time < cutoff) points.shift();
-          if (points.length > 240) points.splice(0, points.length - 240);
+          const maxPoints = Math.min(1800, Math.max(2,
+            Math.ceil(displaySettings.historyPeriodSeconds * 1000 / displaySettings.graphIntervalMs)));
+          if (points.length > maxPoints) points.splice(0, points.length - maxPoints);
           history.set(metric.id, points);
           lastRecorded.set(metric.id, now);
         }
