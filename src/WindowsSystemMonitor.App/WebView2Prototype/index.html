@@ -20,6 +20,7 @@
       <nav class="settings-tabs" aria-label="Разделы настроек">
         <button class="settings-tab active" data-tab="appearance" type="button">Внешний вид</button>
         <button class="settings-tab" data-tab="sensors" type="button">Датчики</button>
+        <button class="settings-tab" data-tab="placement" type="button">Размещение</button>
       </nav>
 
       <section class="settings-page" id="appearancePage">
@@ -89,6 +90,31 @@
           <input id="showUnavailable" type="checkbox" checked>
         </label>
         <p class="settings-note">Прозрачность и интервал синхронизируются с настройками приложения.</p>
+      </section>
+
+      <section class="settings-page" id="placementPage" hidden>
+        <div class="settings-heading">Размещение и поведение</div>
+        <label class="setting-row setting-choice">
+          <span>Сторона экрана</span>
+          <select id="layoutSide"><option>Справа</option><option>Слева</option><option>Свободно</option></select>
+        </label>
+        <label class="setting-row">
+          <span>Отступ от края</span>
+          <input id="layoutOffset" type="range" min="0" max="120" value="18">
+        </label>
+        <label class="setting-row setting-check">
+          <span>Поверх остальных окон</span>
+          <input id="topmost" type="checkbox">
+        </label>
+        <label class="setting-row setting-check">
+          <span>Закрепить положение</span>
+          <input id="layoutLock" type="checkbox">
+        </label>
+        <label class="setting-row setting-check">
+          <span>Изменять размер за края</span>
+          <input id="layoutResize" type="checkbox" checked>
+        </label>
+        <p class="settings-note">Изменения применяются сразу. Свободное размещение сохраняет текущие координаты окна.</p>
       </section>
 
       <section class="settings-page" id="sensorsPage" hidden>
