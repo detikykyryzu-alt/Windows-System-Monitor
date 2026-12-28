@@ -93,11 +93,23 @@ public partial class MainWindow : Window
         var usableWidth = Math.Max(0, ActualWidth - 48);
         var scale = Math.Clamp((usableWidth - 232d) / 150d, 0d, 1d);
 
-        var nameSize = 11d + scale * 2d;
-        var categorySize = 9d + scale;
-        var stateSize = 8.5d + scale * 0.5d;
-        var valueSize = 14d + scale * 2d;
-        var unitSize = 9d + scale;
+        var fontScale = LoadStringSetting("appearance.font", "Средний") switch
+        {
+            "Маленький" => 0.88d,
+            "Большой" => 1.12d,
+            _ => 1d
+        };
+        var iconScale = LoadStringSetting("appearance.icons", "Средний") switch
+        {
+            "Маленький" => 0.82d,
+            "Большой" => 1.2d,
+            _ => 1d
+        };
+        var nameSize = (11d + scale * 2d) * fontScale;
+        var categorySize = (9d + scale) * fontScale;
+        var stateSize = (8.5d + scale * 0.5d) * fontScale;
+        var valueSize = (14d + scale * 2d) * fontScale;
+        var unitSize = (9d + scale) * fontScale;
         var chartHeight = 13d + scale * 5d;
         var cardPadding = 7d + scale * 4d;
 
@@ -110,6 +122,7 @@ public partial class MainWindow : Window
                 case "MetricState": text.FontSize = stateSize; break;
                 case "MetricValue": text.FontSize = valueSize; break;
                 case "MetricUnit": text.FontSize = unitSize; break;
+                case "MetricIcon": text.FontSize = 17d * iconScale; break;
             }
         }
 
@@ -353,6 +366,10 @@ public partial class MainWindow : Window
         else if (key == "appearance.cardOpacity" && double.TryParse(value, out var cardOpacity))
         {
             MetricsList.Opacity = Math.Clamp(cardOpacity / 100d, 0.4, 1.0);
+        }
+        else if (key is "appearance.font" or "appearance.icons")
+        {
+            ApplyResponsiveLayout();
         }
         else if (key == "appearance.radius" && double.TryParse(value, out var radius))
         {
