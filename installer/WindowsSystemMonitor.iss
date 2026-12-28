@@ -3,16 +3,17 @@
   #define AppVersion "0.1.0"
 #endif
 #define AppExe "WindowsSystemMonitor.exe"
+#define WebView2Installer "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
 
 [Setup]
 AppId={{A4B18C4D-5E9A-4F3B-9B4B-9A9D3C9E51A7}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Windows System Monitor
-DefaultDirName={localappdata}\Programs\Windows System Monitor
+DefaultDirName={autopf}\Windows System Monitor
 DefaultGroupName=Windows System Monitor
 DisableProgramGroupPage=yes
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 OutputDir=..\dist
 OutputBaseFilename=WindowsSystemMonitor-Setup-win-x64
 Compression=lzma2
@@ -24,7 +25,8 @@ CloseApplications=yes
 RestartApplications=no
 ArchitecturesInstallIn64BitMode=x64
 SetupLogging=yes
-; User settings under %APPDATA% are intentionally preserved on uninstall.
+; The app and installer require elevation for full LibreHardwareMonitor sensor access.
+; User data is preserved by default. The uninstaller offers an explicit cleanup prompt.
 
 [Languages]
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
@@ -34,6 +36,7 @@ Name: "desktopicon"; Description: "Создать ярлык на рабочем
 
 [Files]
 Source: "..\publish\win-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#WebView2Installer}"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
 Name: "{group}\Windows System Monitor"; Filename: "{app}\{#AppExe}"
@@ -43,4 +46,54 @@ Name: "{autodesktop}\Windows System Monitor"; Filename: "{app}\{#AppExe}"; Tasks
 Filename: "{sys}\reg.exe"; Parameters: "delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v ""WindowsSystemMonitor"" /f"; Flags: runhidden; RunOnceId: "RemoveWindowsSystemMonitorStartup"
 
 [Run]
+Filename: "{tmp}\{#WebView2Installer}"; Parameters: "/silent /install"; StatusMsg: "Установка встроенного Microsoft Edge WebView2 Runtime..."; Flags: waituntilterminated
 Filename: "{app}\{#AppExe}"; Description: "Запустить Windows System Monitor"; Flags: postinstall nowait skipifsilent
+
+
+[Code]
+var
+  RemoveUserData: Boolean;
+
+function HasPurgeUserDataSwitch: Boolean;
+var
+  I: Integer;
+  Arg: String;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+  begin
+    Arg := Uppercase(ParamStr(I));
+    if (Arg = '/PURGEUSERDATA') or (Arg = '-PURGEUSERDATA') then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  Result := True;
+  RemoveUserData := False;
+
+  if UninstallSilent then
+  begin
+    RemoveUserData := HasPurgeUserDataSwitch;
+  end
+  else
+  begin
+    RemoveUserData := MsgBox(
+      'Удалить пользовательские настройки, сохранённую конфигурацию и журналы Windows System Monitor?' + #13#10 + #13#10 +
+      'Если выбрать «Нет», настройки и журналы останутся на этом компьютере.',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usPostUninstall) and RemoveUserData then
+  begin
+    DelTree(ExpandConstant('{userappdata}\WindowsSystemMonitor'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\WindowsSystemMonitor'), True, True, True);
+  end;
+end;

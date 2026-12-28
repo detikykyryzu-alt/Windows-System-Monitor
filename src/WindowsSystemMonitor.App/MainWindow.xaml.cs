@@ -38,8 +38,6 @@ public partial class MainWindow : Window
     private bool _telemetryPausedForFullscreen;
     private bool _displayEventsSubscribed;
     private static readonly object DiagnosticLogSync = new();
-    private bool _autoGameProfileActive;
-    private string _profileBeforeAutoGame = "Рабочий стол";
     private const int GlobalHotkeyId = 0x4B41;
     private const int WmHotkey = 0x0312;
     private const uint ModControl = 0x0002;
@@ -749,19 +747,6 @@ public partial class MainWindow : Window
             ShowWidget();
         }
 
-        var autoProfile = LoadBooleanSetting("profiles.auto", fallback: false);
-        if (autoProfile && fullscreen && !_autoGameProfileActive)
-        {
-            _profileBeforeAutoGame = LoadStringSetting("profiles.active", "Рабочий стол");
-            ApplyBuiltInProfile("Игровой");
-            _autoGameProfileActive = true;
-        }
-        else if ((!autoProfile || !fullscreen) && _autoGameProfileActive)
-        {
-            ApplyBuiltInProfile(_profileBeforeAutoGame);
-            _autoGameProfileActive = false;
-        }
-
         var pausePolling = fullscreen &&
             (LoadBooleanSetting("behavior.pause", fallback: false) ||
              LoadBooleanSetting("performance.fullscreen", fallback: false));
@@ -945,16 +930,9 @@ public partial class MainWindow : Window
         {
             WriteDiagnosticLog("INFO", loggingEnabled ? "Журнал включён." : "Журнал выключен.", force: true);
         }
-        else if (key == "profiles.active")
+        else if (key is "settings.export" or "settings.import" or "settings.resetNow")
         {
-            if (_autoGameProfileActive)
-                _profileBeforeAutoGame = value;
-            else
-                ApplyBuiltInProfile(value);
-        }
-        else if (key is "profiles.export" or "profiles.import" or "profiles.resetNow")
-        {
-            HandleProfileAction(key);
+            HandleSettingsAction(key);
         }
         else if (key == "appearance.theme")
         {
@@ -984,7 +962,7 @@ public partial class MainWindow : Window
         {
             ApplyHoverBehavior(WidgetSurface.IsMouseOver);
         }
-        else if (key is "behavior.fullscreen" or "behavior.games" or "behavior.wake" or "profiles.auto")
+        else if (key is "behavior.fullscreen" or "behavior.games" or "behavior.wake" )
         {
             UpdateFullscreenBehavior();
         }
@@ -1177,9 +1155,9 @@ public partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "WindowsSystemMonitor", "settings-hub.json");
 
-    private void HandleProfileAction(string action)
+    private void HandleSettingsAction(string action)
     {
-        if (action == "profiles.export")
+        if (action == "settings.export")
         {
             var dialog = new SaveFileDialog { Title = "Экспорт настроек", Filter = "JSON (*.json)|*.json", FileName = "WindowsSystemMonitor-settings.json" };
             if (dialog.ShowDialog(this) != true) return;
@@ -1196,7 +1174,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (action == "profiles.import")
+        if (action == "settings.import")
         {
             var dialog = new OpenFileDialog { Title = "Импорт настроек", Filter = "JSON (*.json)|*.json" };
             if (dialog.ShowDialog(this) != true) return;
@@ -1206,10 +1184,8 @@ public partial class MainWindow : Window
                     ?? throw new InvalidDataException("Файл не содержит корректный объект настроек.");
                 Directory.CreateDirectory(Path.GetDirectoryName(SettingsHubPath)!);
                 File.WriteAllText(SettingsHubPath, JsonSerializer.Serialize(imported, new JsonSerializerOptions { WriteIndented = true }));
-                foreach (var pair in imported.Where(pair => pair.Key != "profiles.active" && !pair.Key.StartsWith("sensors.visible.", StringComparison.Ordinal)))
+                foreach (var pair in imported.Where(pair => pair.Key is not ("profiles.active" or "profiles.auto") && !pair.Key.StartsWith("sensors.visible.", StringComparison.Ordinal)))
                     ApplySettingsHubValue(pair.Key, pair.Value);
-                if (imported.TryGetValue("profiles.active", out var profile))
-                    ApplySettingsHubValue("profiles.active", profile);
                 foreach (var pair in imported.Where(pair => pair.Key.StartsWith("sensors.visible.", StringComparison.Ordinal)))
                     ApplySettingsHubValue(pair.Key, pair.Value);
                 MessageBox.Show(this, "Настройки импортированы и применены.", "Windows System Monitor", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1221,10 +1197,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (action == "profiles.resetNow")
+        if (action == "settings.resetNow")
         {
             if (LoadBooleanSetting("general.resetConfirm", fallback: true) ||
-                LoadBooleanSetting("profiles.reset", fallback: true))
+                LoadBooleanSetting("settings.resetConfirm", fallback: true))
             {
                 var confirm = MessageBox.Show(this, "Сбросить настройки и расположение виджета к значениям по умолчанию?",
                     "Сброс настроек", MessageBoxButton.YesNo, MessageBoxImage.Warning);
@@ -1255,48 +1231,6 @@ public partial class MainWindow : Window
             ApplyAdaptiveBounds(initial: true);
             _settings.Width = Width; _settings.Height = Height; _settings.Left = Left; _settings.Top = Top;
             SaveSettings();
-        }
-    }
-
-    private void ApplyBuiltInProfile(string profile)
-    {
-        var defaultIds = DefaultSensorCatalog.Create().Select(sensor => sensor.Id).ToHashSet(StringComparer.Ordinal);
-        var all = new HashSet<string>(defaultIds, StringComparer.Ordinal);
-        if (_telemetry is not null)
-            all.UnionWith(_telemetry.SensorCatalog.Select(sensor => sensor.Id));
-
-        var visible = profile switch
-        {
-            "Игровой" => new[] { "cpu.temperature", "cpu.load", "gpu.temperature", "gpu.load", "gpu.memory", "memory.usage", "cooling.fan-speed" }.ToHashSet(StringComparer.Ordinal),
-            "Компактный" => new[] { "cpu.load", "gpu.load", "memory.usage", "network.throughput" }.ToHashSet(StringComparer.Ordinal),
-            "Расширенный мониторинг" => all,
-            _ => defaultIds
-        };
-
-        _settings.HiddenMetricIds = all.Except(visible).ToList();
-        foreach (var sensorId in all)
-            ApplySensorVisibility(sensorId, visible.Contains(sensorId));
-        PersistSensorVisibilitySettings(_settings.HiddenMetricIds);
-        SaveSettingsIfReady();
-    }
-
-    private static void PersistSensorVisibilitySettings(IReadOnlyCollection<string> hiddenIds)
-    {
-        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "WindowsSystemMonitor", "settings-hub.json");
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var values = File.Exists(path)
-                ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? new()
-                : new Dictionary<string, string>();
-            foreach (var sensor in DefaultSensorCatalog.Create())
-                values[$"sensors.visible.{sensor.Id}"] = hiddenIds.Contains(sensor.Id) ? "false" : "true";
-            File.WriteAllText(path, JsonSerializer.Serialize(values, new JsonSerializerOptions { WriteIndented = true }));
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-        {
-            // Profile remains active in memory; settings persistence is best effort.
         }
     }
 

@@ -6,11 +6,11 @@ namespace WindowsSystemMonitor.Core.Tests;
 public sealed class DefaultSensorCatalogTests
 {
     [Fact]
-    public void Create_ReturnsTenApprovedMetricsInDefaultOrder()
+    public void Create_ReturnsNineApprovedMetricsInDefaultOrder()
     {
         var catalog = DefaultSensorCatalog.Create();
 
-        Assert.Equal(10, catalog.Count);
+        Assert.Equal(9, catalog.Count);
         Assert.Equal(
         new[]
         {
@@ -22,8 +22,7 @@ public sealed class DefaultSensorCatalogTests
             "memory.usage",
             "cpu.frequency",
             "storage.temperature",
-            "network.throughput",
-            "cooling.fan-speed"
+            "network.throughput"
         }, catalog.OrderBy(sensor => sensor.DefaultOrder).Select(sensor => sensor.Id));
     }
 

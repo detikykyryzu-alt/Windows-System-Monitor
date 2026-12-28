@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using WindowsSystemMonitor.Core.Telemetry;
+using Forms = System.Windows.Forms;
 
 namespace WindowsSystemMonitor.App;
 
@@ -26,17 +27,17 @@ public sealed class SettingsWindow : Window
     private static readonly HashSet<string> PendingSettings = new(StringComparer.Ordinal)
     {
         "layout.mode", "layout.free",
-        "sensors.thresholds",
-        "cards.threshold",
+        "sensors.thresholds", "cards.threshold",
         "display.target", "display.profiles", "display.dpi", "display.portrait",
         "performance.perSensor", "performance.hidden",
         "diagnostics.approval"
     };
     private readonly Section[] sections;
+    private readonly bool webView2Capabilities;
 
-    public SettingsWindow(double opacity, Action<string,string>? onChanged=null)
+    public SettingsWindow(double opacity, Action<string,string>? onChanged=null, bool supportsWebView2Capabilities=false)
     {
-        changed=onChanged; values=Load(); sections=Build();
+        changed=onChanged; webView2Capabilities=supportsWebView2Capabilities; values=Load(); sections=Build();
         sections[3] = sections[3] with { Items = sections[3].Items
             .Concat(DefaultSensorCatalog.Create().Select(sensor =>
                 Check($"sensors.visible.{sensor.Id}", sensor.DisplayName, "true", $"Показывать карточку • {sensor.Unit}")))
@@ -85,17 +86,27 @@ public sealed class SettingsWindow : Window
         {
             var row=new DockPanel();
             var text=new StackPanel(); text.Children.Add(new TextBlock{Text=item.Name,FontWeight=FontWeights.SemiBold});
-            var note = PendingSettings.Contains(item.Key)
+            var note = IsPending(item.Key)
                 ? item.Note + " • Пока не реализовано — параметр отключён."
                 : item.Note;
             text.Children.Add(new TextBlock{Text=note,Foreground=Brush("#98A4B9"),FontSize=11,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,10,0)});
             row.Children.Add(text);
             var control=ControlFor(item);
-            if (PendingSettings.Contains(item.Key)) control.IsEnabled = false;
+            if (IsPending(item.Key)) control.IsEnabled = false;
             DockPanel.SetDock(control,Dock.Right); row.Children.Add(control);
             page.Children.Add(new Border{Tag=$"{item.Name} {item.Note} {item.Key}",Background=Brush("#191F2D"),BorderBrush=Brush("#303B50"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Padding=new Thickness(14),Margin=new Thickness(0,0,0,9),Child=row});
         }
         page.Children.Add(new TextBlock{Text="Изменения активных параметров сохраняются автоматически. Отключённые пункты будут включены после реализации и проверки соответствующей функции.",Foreground=Brush("#8998B2"),FontSize=11,Margin=new Thickness(0,8,0,0)});
+    }
+
+    private bool IsPending(string key)
+    {
+        if (!PendingSettings.Contains(key))
+            return false;
+        if (!webView2Capabilities)
+            return true;
+        return key is not ("layout.free" or "sensors.thresholds" or "cards.threshold" or
+            "display.target" or "display.profiles" or "diagnostics.approval");
     }
 
     private FrameworkElement ControlFor(Item item)
@@ -150,9 +161,13 @@ public sealed class SettingsWindow : Window
         }
 
         changed?.Invoke(item.Key, "execute");
-        if (item.Key == "profiles.resetNow")
+        if (item.Key == "settings.resetNow")
         {
-            // Keep the settings window open when the user cancels the confirmation.
+            // Refresh either the reset defaults or the unchanged values after cancellation.
+            var resetValues = Load();
+            values.Clear();
+            foreach (var pair in resetValues) values[pair.Key] = pair.Value;
+            Show(currentSection);
             return;
         }
         status.Text = "Действие передано";
@@ -182,7 +197,7 @@ public sealed class SettingsWindow : Window
             var refreshed = Load();
             values.Clear();
             foreach (var pair in refreshed) values[pair.Key] = pair.Value;
-            if (item.Key is "profiles.active" or "sensors.search" ||
+            if (item.Key is "sensors.search" ||
                 item.Key.StartsWith("sensors.visible.", StringComparison.Ordinal))
                 Show(currentSection);
         }
@@ -205,8 +220,11 @@ public sealed class SettingsWindow : Window
             Check("general.tray","Значок в системной области","true","Значок рядом с часами."),
             Choice("general.language","Язык интерфейса","Русский","Язык меню и уведомлений.","Русский"),
             Choice("general.updates","Проверка обновлений","Вручную","Пока доступна ручная проверка; автоматическая проверка появится после настройки безопасного update feed.","Вручную"),
-            Check("general.restore","Восстанавливать положение и профиль","true","Последняя геометрия и активный профиль."),
+            Check("general.restore","Восстанавливать положение виджета","true","Последние положение и размеры ленты."),
             Check("general.resetConfirm","Подтверждать полный сброс","true","Защита от случайного сброса."),
+            new Item("settings.export","Экспортировать настройки","action","","Сохранить текущую конфигурацию в JSON-файл."),
+            new Item("settings.import","Импортировать настройки","action","","Загрузить конфигурацию из JSON-файла."),
+            new Item("settings.resetNow","Сбросить настройки","action","","Вернуть настройки виджета по умолчанию."),
             new Item("updates.checkNow","Проверить обновления сейчас","action","","Проверить GitHub Releases и показать установленную и последнюю версии.")]),
         new("Внешний вид","Темы, прозрачность, цвета и плотность.",[
             Choice("appearance.theme","Тема","Тёмная","Светлая, тёмная или системная.","Тёмная","Светлая","Системная"),
@@ -246,7 +264,7 @@ public sealed class SettingsWindow : Window
             Choice("cards.period","Период графика","60 секунд","Окно истории.","30 секунд","60 секунд","5 минут","15 минут"),
             Choice("cards.density","Плотность","Обычная","Компактный или подробный вид.","Компактная","Обычная","Подробная"),
             Check("cards.threshold","Индивидуальные пороги","true","Пороги для каждой карточки.")]),
-        new("Поведение","Окна, игры, полноэкранный режим и горячие клавиши.",[
+        new("Поведение","Окна, полноэкранный режим и горячие клавиши.",[
             Check("behavior.topmost","Поверх остальных окон","false","Always on top."),
             Check("behavior.fullscreen","Скрывать в полноэкранном режиме","true","Не перекрывать приложения."),
             Check("behavior.games","Снижать частоту в играх","true","Уменьшать нагрузку."),
@@ -257,7 +275,7 @@ public sealed class SettingsWindow : Window
             Check("behavior.wake","Восстановление после сна","true","Повторный запуск опроса.")]),
         new("Мониторы и экраны","Выбор дисплея, DPI и рабочая область.",[
             Check("display.detect","Автообнаружение мониторов","true","Реакция на изменение конфигурации."),
-            Choice("display.target","Целевой экран","Основной","Выбор монитора.","Основной","Текущий","Выбрать вручную"),
+            Choice("display.target","Целевой экран","Основной","Выбор монитора по имени устройства.", new[] { "Основной", "Текущий" }.Concat(Forms.Screen.AllScreens.Select(screen => screen.DeviceName)).ToArray()),
             Check("display.profiles","Отдельное положение на каждом экране","true","Геометрия для каждого дисплея."),
             Check("display.dpi","Учитывать DPI и масштаб Windows","true","Масштабирование элементов."),
             Check("display.workarea","Учитывать рабочую область и панель задач","true","Не перекрывать панель задач."),
@@ -270,13 +288,6 @@ public sealed class SettingsWindow : Window
             Check("performance.hidden","Останавливать опрос скрытых карточек","true","Не опрашивать скрытые метрики."),
             Check("performance.fullscreen","Пауза в полноэкранных приложениях","false","Снижать нагрузку."),
             Choice("performance.budget","Режим нагрузки","Сбалансированный","Пресеты частоты опроса и записи графиков.","Экономичный","Сбалансированный","Высокая частота","Пользовательский")]),
-        new("Профили","Рабочие, игровые и пользовательские наборы.",[
-            Choice("profiles.active","Активный профиль","Рабочий стол","Выбранный профиль.","Рабочий стол","Игровой","Компактный","Расширенный мониторинг"),
-            Check("profiles.auto","Автопереключение профиля","false","Игровой профиль в полноэкранных приложениях, возврат к вашему профилю после выхода."),
-            new Item("profiles.export","Экспортировать настройки","action","","Сохранить параметры в JSON-файл."),
-            new Item("profiles.import","Импортировать настройки","action","","Загрузить параметры из JSON-файла."),
-            new Item("profiles.resetNow","Сбросить настройки профиля","action","","Вернуть настройки виджета по умолчанию."),
-            Check("profiles.reset","Подтверждать сброс профиля","true","Подтверждение операции.")]),
         new("Диагностика","Источники, оборудование, ошибки и журнал.",[
             Check("diagnostics.providers","Статус источников данных","true","Состояние провайдеров."),
             Check("diagnostics.hardware","Обнаруженное оборудование","true","CPU/GPU/накопители."),

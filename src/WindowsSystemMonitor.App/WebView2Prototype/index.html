@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Системный монитор — WebView2</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="widget" id="widget">
+    <header class="topbar">
+      <span class="live-indicator" aria-label="Мониторинг активен"></span>
+      <span class="app-title">Системный монитор</span>
+      <span class="topbar-spacer"></span>
+      <button class="settings-button" id="settingsButton" type="button" title="Настройки" aria-label="Настройки">⚙</button>
+    </header>
+
+    <section class="settings-panel" id="settingsPanel" hidden>
+      <nav class="settings-tabs" aria-label="Разделы настроек">
+        <button class="settings-tab active" data-tab="appearance" type="button">Внешний вид</button>
+        <button class="settings-tab" data-tab="sensors" type="button">Датчики</button>
+        <button class="settings-tab" data-tab="placement" type="button">Размещение</button>
+      </nav>
+      <button class="settings-full-button" id="openSettingsHub" type="button">Все 9 разделов настроек</button>
+
+      <section class="settings-page" id="appearancePage">
+        <div class="settings-heading">Внешний вид</div>
+        <label class="setting-row">
+          <span>Прозрачность панели</span>
+          <input id="panelOpacity" type="range" min="55" max="100" value="92">
+        </label>
+        <label class="setting-row">
+          <span>Прозрачность карточек</span>
+          <input id="cardOpacity" type="range" min="40" max="100" value="100">
+        </label>
+        <label class="setting-row">
+          <span>Расстояние между карточками</span>
+          <input id="cardGap" type="range" min="0" max="32" value="8">
+        </label>
+        <label class="setting-row setting-choice">
+          <span>Тема</span>
+          <select id="theme"><option>Тёмная</option><option>Светлая</option><option>Системная</option></select>
+        </label>
+        <label class="setting-row setting-choice">
+          <span>Акцентный цвет</span>
+          <select id="accent"><option>Сине-фиолетовый</option><option>Синий</option><option>Фиолетовый</option><option>Зелёный</option><option>Пользовательский</option></select>
+        </label>
+        <label class="setting-row setting-choice">
+          <span>Материал поверхности</span>
+          <select id="material"><option>Полупрозрачный</option><option>Сплошной</option><option>Системный эффект</option></select>
+        </label>
+        <label class="setting-row">
+          <span>Скругление карточек</span>
+          <input id="radius" type="range" min="0" max="24" value="10">
+        </label>
+        <label class="setting-row">
+          <span>Видимость границ</span>
+          <input id="border" type="range" min="0" max="100" value="45">
+        </label>
+        <label class="setting-row setting-choice">
+          <span>Размер шрифта</span>
+          <select id="font"><option>Маленький</option><option selected>Средний</option><option>Большой</option></select>
+        </label>
+        <label class="setting-row setting-choice">
+          <span>Размер значков</span>
+          <select id="icons"><option>Маленький</option><option selected>Средний</option><option>Большой</option></select>
+        </label>
+        <label class="setting-row setting-check">
+          <span>Плавные анимации</span>
+          <input id="animations" type="checkbox" checked>
+        </label>
+        <label class="setting-row setting-choice">
+          <span>Формат карточек</span>
+          <select id="cardFormat"><option>Авто</option><option>Число</option><option>График</option></select>
+        </label>
+        <label class="setting-row setting-choice">
+          <span>Период истории графика</span>
+          <select id="historyPeriod"><option>30 секунд</option><option>60 секунд</option><option>5 минут</option><option>15 минут</option></select>
+        </label>
+        <label class="setting-row setting-choice">
+          <span>Интервал графика</span>
+          <select id="graphInterval"><option>500 мс</option><option>1 секунда</option><option>2 секунды</option><option>5 секунд</option></select>
+        </label>
+        <label class="setting-row setting-choice">
+          <span>Единицы температуры</span>
+          <select id="temperatureUnits"><option>Авто</option><option>Цельсий</option><option>Фаренгейт</option><option>Кельвин</option></select>
+        </label>
+        <label class="setting-row setting-check">
+          <span>Показывать датчики без показаний</span>
+          <input id="showUnavailable" type="checkbox" checked>
+        </label>
+        <p class="settings-note">Прозрачность и интервал синхронизируются с настройками приложения.</p>
+      </section>
+
+      <section class="settings-page" id="placementPage" hidden>
+        <div class="settings-heading">Размещение и поведение</div>
+        <label class="setting-row setting-choice">
+          <span>Монитор</span>
+          <select id="displayTarget"><option value="">Обнаружение дисплеев…</option></select>
+        </label>
+        <label class="setting-row setting-check">
+          <span>Автообнаружение и перенос при отключении</span>
+          <input id="displayDetect" type="checkbox" checked>
+        </label>
+        <label class="setting-row setting-choice">
+          <span>Сторона экрана</span>
+          <select id="layoutSide"><option>Справа</option><option>Слева</option><option>Свободно</option></select>
+        </label>
+        <label class="setting-row">
+          <span>Отступ от края</span>
+          <input id="layoutOffset" type="range" min="0" max="120" value="18">
+        </label>
+        <label class="setting-row setting-check">
+          <span>Поверх остальных окон</span>
+          <input id="topmost" type="checkbox">
+        </label>
+        <label class="setting-row setting-check">
+          <span>Свободное перетаскивание</span>
+          <input id="layoutFree" type="checkbox" checked>
+        </label>
+        <label class="setting-row setting-check">
+          <span>Закрепить положение</span>
+          <input id="layoutLock" type="checkbox">
+        </label>
+        <label class="setting-row setting-check">
+          <span>Изменять размер за края</span>
+          <input id="layoutResize" type="checkbox" checked>
+        </label>
+        <label class="setting-row setting-check">
+          <span>Скрывать в полноэкранном режиме</span>
+          <input id="hideFullscreen" type="checkbox" checked>
+        </label>
+        <label class="setting-row setting-check">
+          <span>Пауза опроса в полноэкранном режиме</span>
+          <input id="pauseFullscreen" type="checkbox">
+        </label>
+        <label class="setting-row setting-check">
+          <span>Снижать частоту в играх</span>
+          <input id="slowGames" type="checkbox" checked>
+        </label>
+        <p class="settings-note">Изменения применяются сразу. Свободное размещение сохраняет текущие координаты окна.</p>
+      </section>
+
+      <section class="settings-page" id="sensorsPage" hidden>
+        <div class="settings-heading">Каталог показателей</div>
+        <input class="catalog-search" id="catalogSearch" type="search" placeholder="Поиск датчика или устройства">
+        <select class="catalog-category" id="catalogCategory" aria-label="Категория датчиков">
+          <option value="">Все категории</option>
+        </select>
+        <div class="catalog-count" id="catalogCount">Обнаружение датчиков…</div>
+        <div class="catalog-list" id="catalogList"></div>
+      </section>
+    </section>
+
+    <main class="metrics" id="metrics" aria-live="polite"></main>
+    <footer class="footer">
+      <span class="footer-dot"></span>
+      <span id="statusText">Ожидание данных телеметрии</span>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
