@@ -60,15 +60,15 @@ jobs:
           $hash = (Get-FileHash "WindowsSystemMonitor-win-x64.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  WindowsSystemMonitor-win-x64.zip" | Out-File -Encoding ascii "WindowsSystemMonitor-win-x64.zip.sha256"
           Copy-Item "publish/win-x64/WindowsSystemMonitor.exe" "WindowsSystemMonitor-win-x64.exe"
-      - name: Download and verify offline WebView2 Runtime installer
+      - name: Download and verify WebView2 Evergreen Bootstrapper
         shell: pwsh
         run: |
-          $runtime = "installer/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
-          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2124701" -OutFile $runtime
-          if (!(Test-Path $runtime) -or (Get-Item $runtime).Length -lt 50000000) { throw "WebView2 offline installer download is missing or unexpectedly small." }
+          $runtime = "installer/MicrosoftEdgeWebView2Bootstrapper.exe"
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/?linkid=2099617" -OutFile $runtime
+          if (!(Test-Path $runtime) -or (Get-Item $runtime).Length -le 0 -or (Get-Item $runtime).Length -ge 50000000) { throw "WebView2 bootstrapper download is missing or unexpectedly large." }
           $signature = Get-AuthenticodeSignature $runtime
           if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "Microsoft") {
-            throw "WebView2 installer signature validation failed."
+            throw "WebView2 bootstrapper signature validation failed."
           }
 
       - name: Install Inno Setup
