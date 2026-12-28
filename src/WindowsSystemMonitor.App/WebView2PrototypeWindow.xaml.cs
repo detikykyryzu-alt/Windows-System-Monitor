@@ -369,6 +369,14 @@ public partial class WebView2PrototypeWindow : Window
                 cardsPeriod = settings.GetValueOrDefault("cards.period", "60 секунд"),
                 graphInterval = settings.GetValueOrDefault("performance.graph", "1 секунда"),
                 temperatureUnits = settings.GetValueOrDefault("sensors.units", "Авто"),
+                layoutSide = settings.GetValueOrDefault("layout.side", "Справа"),
+                layoutOffset = settings.GetValueOrDefault("layout.offset", "18"),
+                topmost = settings.TryGetValue("behavior.topmost", out var topmostValue) &&
+                          bool.TryParse(topmostValue, out var isTopmost) && isTopmost,
+                layoutLock = settings.TryGetValue("layout.lock", out var layoutLockValue) &&
+                             bool.TryParse(layoutLockValue, out var isLayoutLocked) && isLayoutLocked,
+                layoutResize = !settings.TryGetValue("layout.resize", out var layoutResizeValue) ||
+                               !bool.TryParse(layoutResizeValue, out var isLayoutResizeEnabled) || isLayoutResizeEnabled,
                 showUnavailable = !settings.TryGetValue("sensors.unavailable", out var unavailableValue) ||
                                   !bool.TryParse(unavailableValue, out var showUnavailableValue) || showUnavailableValue,
                 historyPeriodSeconds = settings.GetValueOrDefault("cards.period", "60 секунд") switch
@@ -516,6 +524,37 @@ public partial class WebView2PrototypeWindow : Window
                         SaveSettingsHubValue(key, animations.ToString());
                         PublishSamples();
                     }
+                    else if (key == "layout.side" && value is "Слева" or "Справа" or "Свободно")
+                    {
+                        SaveSettingsHubValue(key, value);
+                        ApplyPlacementSettings();
+                        PublishSamples();
+                    }
+                    else if (key == "layout.offset" &&
+                             int.TryParse(value, out var offset))
+                    {
+                        SaveSettingsHubValue(key, Math.Clamp(offset, 0, 120).ToString());
+                        ApplyPlacementSettings();
+                        PublishSamples();
+                    }
+                    else if (key == "behavior.topmost" && bool.TryParse(value, out var topmost))
+                    {
+                        SaveSettingsHubValue(key, topmost.ToString());
+                        Topmost = topmost;
+                        PublishSamples();
+                    }
+                    else if (key == "layout.lock" && bool.TryParse(value, out var layoutLocked))
+                    {
+                        SaveSettingsHubValue(key, layoutLocked.ToString());
+                        dragLocked = layoutLocked;
+                        PublishSamples();
+                    }
+                    else if (key == "layout.resize" && bool.TryParse(value, out var resizeEnabled))
+                    {
+                        SaveSettingsHubValue(key, resizeEnabled.ToString());
+                        ResizeMode = resizeEnabled ? System.Windows.ResizeMode.CanResize : System.Windows.ResizeMode.NoResize;
+                        PublishSamples();
+                    }
                     break;
             }
         }
@@ -530,6 +569,25 @@ public partial class WebView2PrototypeWindow : Window
                 }));
             }
         }
+    }
+
+    private void ApplyPlacementSettings()
+    {
+        var settings = LoadSettingsHub();
+        var workArea = SystemParameters.WorkArea;
+        var side = settings.GetValueOrDefault("layout.side", "Справа");
+        var offset = settings.TryGetValue("layout.offset", out var value) &&
+                     double.TryParse(value, System.Globalization.NumberStyles.Float,
+                         System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+            ? Math.Clamp(parsed, 0, 120)
+            : 18;
+
+        if (side == "Слева")
+            Left = workArea.Left + offset;
+        else if (side == "Справа")
+            Left = workArea.Right - Width - offset;
+
+        Top = Math.Clamp(Top, workArea.Top + 8, Math.Max(workArea.Top + 8, workArea.Bottom - Height - 8));
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
