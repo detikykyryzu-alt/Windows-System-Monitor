@@ -27,7 +27,7 @@ public static class UpdateService
             using var response = await Client.GetAsync(ReleasesApi, cancellationToken).ConfigureAwait(false);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
                 return new(false, current, current, "https://github.com/detikykyryzu-alt/Windows-System-Monitor/releases", "",
-                    "GitHub не предоставил доступ к Releases. Репозиторий может быть приватным либо релиз ещё не опубликован.");
+                    "Релиз ещё не опубликован в GitHub Releases.");
 
             response.EnsureSuccessStatusCode();
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
