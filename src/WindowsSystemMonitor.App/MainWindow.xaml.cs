@@ -644,7 +644,9 @@ public partial class MainWindow : Window
             _autoGameProfileActive = false;
         }
 
-        var pausePolling = fullscreen && LoadBooleanSetting("behavior.pause", fallback: false);
+        var pausePolling = fullscreen &&
+            (LoadBooleanSetting("behavior.pause", fallback: false) ||
+             LoadBooleanSetting("performance.fullscreen", fallback: false));
         if (pausePolling && !_telemetryPausedForFullscreen)
         {
             _telemetry?.Pause();
@@ -831,6 +833,16 @@ public partial class MainWindow : Window
         }
         else if (key is "behavior.fullscreen" or "behavior.games" or "behavior.pause" or "behavior.wake" or "profiles.auto")
         {
+            UpdateFullscreenBehavior();
+        }
+        else if (key == "performance.fullscreen" && bool.TryParse(value, out var pauseInFullscreen))
+        {
+            SaveSettingsHubValue("behavior.pause", value);
+            UpdateFullscreenBehavior();
+        }
+        else if (key == "behavior.pause" && bool.TryParse(value, out var legacyPauseInFullscreen))
+        {
+            SaveSettingsHubValue("performance.fullscreen", value);
             UpdateFullscreenBehavior();
         }
         else if (key is "cards.icon" or "cards.title" or "cards.unit" or "cards.graph")
