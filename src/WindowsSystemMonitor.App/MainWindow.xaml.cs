@@ -203,6 +203,7 @@ public partial class MainWindow : Window
 
         ApplyGraphSettings();
         ApplyTemperatureUnits();
+        ApplyCardFormat();
         var showUnavailable = LoadBooleanSetting("sensors.unavailable", fallback: true);
         foreach (var metric in Metrics)
             metric.SetShowUnavailable(showUnavailable);
@@ -225,6 +226,13 @@ public partial class MainWindow : Window
         _telemetry?.SetInterval(TimeSpan.FromMilliseconds(
             int.Parse(settings.Interval.Split(' ')[0], System.Globalization.CultureInfo.InvariantCulture)));
         ApplyGraphSettings();
+    }
+
+    private void ApplyCardFormat()
+    {
+        var format = LoadStringSetting("cards.format", "Авто");
+        foreach (var metric in Metrics)
+            metric.SetDisplayFormat(format);
     }
 
     private void ApplyTemperatureUnits()
@@ -990,6 +998,10 @@ public partial class MainWindow : Window
             SaveSettingsHubValue("performance.fullscreen", value);
             UpdateFullscreenBehavior();
         }
+        else if (key == "cards.format")
+        {
+            ApplyCardFormat();
+        }
         else if (key is "cards.icon" or "cards.title" or "cards.unit" or "cards.graph")
         {
             ApplyCardContentSettings();
@@ -1111,6 +1123,7 @@ public partial class MainWindow : Window
                 LoadStringSetting("appearance.theme", "Тёмная"),
                 LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
             ApplyCardContentSettings();
+            ApplyCardFormat();
         }
     }
 
@@ -1142,6 +1155,7 @@ public partial class MainWindow : Window
                 LoadStringSetting("appearance.theme", "Тёмная"),
                 LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
             ApplyCardContentSettings();
+            ApplyCardFormat();
         }
         else if (!visible && existing is not null)
         {
