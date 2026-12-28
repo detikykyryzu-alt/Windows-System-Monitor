@@ -73,11 +73,13 @@ public partial class MainWindow : Window
         };
         LocationChanged += (_, _) => SaveSettingsIfReady();
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         Closed += (_, _) =>
         {
             SaveSettings();
             _telemetry?.Dispose();
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         };
     }
 
@@ -198,6 +200,17 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is not (UserPreferenceCategory.General or UserPreferenceCategory.Color))
+            return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (LoadStringSetting("appearance.theme", "Тёмная") == "Системная")
+                ApplyTheme("Системная", LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
+        }));
+    }
+
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
         Dispatcher.BeginInvoke(new Action(() =>
@@ -281,10 +294,7 @@ public partial class MainWindow : Window
         }
         else if (key == "appearance.material")
         {
-            var lightTheme = LoadStringSetting("appearance.theme", "Тёмная") == "Светлая";
-            WidgetSurface.Background = value == "Сплошной"
-                ? new SolidColorBrush(lightTheme ? Color.FromRgb(243, 247, 252) : Color.FromRgb(26, 31, 43))
-                : new SolidColorBrush(lightTheme ? Color.FromArgb(238, 232, 238, 247) : Color.FromArgb(233, 26, 27, 43));
+            ApplyTheme(LoadStringSetting("appearance.theme", "Тёмная"), LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
         }
         else if (key == "appearance.cardOpacity" && double.TryParse(value, out var cardOpacity))
         {
@@ -614,30 +624,73 @@ public partial class MainWindow : Window
 
     private void ApplyTheme(string theme, string accent)
     {
-        var light = theme == "Светлая";
-        var solidMaterial = LoadStringSetting("appearance.material", "Полупрозрачный") == "Сплошной";
-        WidgetSurface.Background = light
-            ? new SolidColorBrush(solidMaterial ? Color.FromRgb(243, 247, 252) : Color.FromArgb(238, 232, 238, 247))
-            : new SolidColorBrush(solidMaterial ? Color.FromRgb(26, 31, 43) : Color.FromArgb(233, 26, 27, 43));
-        WidgetSurface.BorderBrush = new SolidColorBrush(light
-            ? Color.FromRgb(176, 190, 210) : Color.FromArgb(70, 84, 100, 130));
-        Foreground = new SolidColorBrush(light ? Color.FromRgb(28, 40, 58) : Color.FromRgb(229, 236, 248));
-        foreach (var text in FindVisualChildren<TextBlock>(WidgetSurface))
-            text.Foreground = new SolidColorBrush(light ? Color.FromRgb(35, 48, 68) : Color.FromRgb(229, 236, 248));
-        foreach (var card in FindVisualChildren<Border>(MetricsList))
+        var light = theme switch
         {
-            card.Background = new SolidColorBrush(light ? Color.FromRgb(243, 247, 252) : Color.FromArgb(185, 35, 45, 64));
-            card.BorderBrush = new SolidColorBrush(light ? Color.FromRgb(200, 211, 226) : Color.FromRgb(55, 71, 94));
-        }
-
+            "Светлая" => true,
+            "Тёмная" => false,
+            _ => IsWindowsLightTheme()
+        };
+        var solidMaterial = LoadStringSetting("appearance.material", "Полупрозрачный") == "Сплошной";
         var accentColor = accent switch
         {
             "Синий" => Color.FromRgb(65, 145, 235),
             "Фиолетовый" => Color.FromRgb(145, 112, 230),
-            "Зелёный" => Color.FromRgb(76, 175, 125),
+            "Зелёный" => Color.FromRgb(42, 145, 92),
             _ => Color.FromRgb(112, 132, 230)
         };
+        var panel = light
+            ? (solidMaterial ? Color.FromRgb(246, 248, 252) : Color.FromArgb(242, 246, 249, 253))
+            : (solidMaterial ? Color.FromRgb(26, 31, 43) : Color.FromArgb(233, 26, 27, 43));
+        var card = light ? Color.FromRgb(255, 255, 255) : Color.FromArgb(185, 35, 45, 64);
+        var primary = light ? Color.FromRgb(30, 41, 59) : Color.FromRgb(229, 236, 248);
+        var secondary = light ? Color.FromRgb(83, 98, 119) : Color.FromRgb(183, 197, 217);
+        var muted = light ? Color.FromRgb(100, 116, 139) : Color.FromRgb(165, 171, 192);
+        var border = light ? Color.FromRgb(199, 211, 226) : Color.FromRgb(55, 71, 94);
+        var state = light ? Color.FromRgb(145, 91, 20) : Color.FromRgb(198, 169, 106);
+
+        WidgetSurface.Background = new SolidColorBrush(panel);
+        WidgetSurface.BorderBrush = new SolidColorBrush(light
+            ? Color.FromRgb(176, 190, 210) : Color.FromArgb(70, 84, 100, 130));
+        Foreground = new SolidColorBrush(primary);
+
+        foreach (var text in FindVisualChildren<TextBlock>(WidgetSurface))
+        {
+            text.Foreground = text.Tag as string switch
+            {
+                "MetricCategory" or "MetricUnit" => new SolidColorBrush(secondary),
+                "MetricState" => new SolidColorBrush(state),
+                "Footer" => new SolidColorBrush(muted),
+                _ => new SolidColorBrush(primary)
+            };
+        }
+
+        foreach (var cardBorder in FindVisualChildren<Border>(MetricsList))
+        {
+            cardBorder.Background = new SolidColorBrush(card);
+            cardBorder.BorderBrush = new SolidColorBrush(border);
+        }
+
+        foreach (var chart in FindVisualChildren<Polyline>(MetricsList))
+            chart.Stroke = new SolidColorBrush(accentColor);
+
+        SettingsButton.Background = new SolidColorBrush(light
+            ? Color.FromArgb(235, 232, 239, 248) : Color.FromArgb(38, 52, 72, 94));
+        SettingsButton.Foreground = new SolidColorBrush(primary);
         SettingsButton.BorderBrush = new SolidColorBrush(accentColor);
+    }
+
+    private static bool IsWindowsLightTheme()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(
+                @"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+            return Convert.ToInt32(key?.GetValue("AppsUseLightTheme", 0) ?? 0) == 1;
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            return false;
+        }
     }
 
     private void ApplyCardStyle(double? cornerRadius = null, double? spacing = null, double? minHeight = null)
