@@ -667,7 +667,8 @@ public partial class MainWindow : Window
             {
                 "MetricCategory" or "MetricUnit" => new SolidColorBrush(secondary),
                 "MetricState" => new SolidColorBrush(state),
-                "BrandIcon" => new SolidColorBrush(Color.FromRgb(105, 174, 218)),
+                "MetricIcon" => new SolidColorBrush(accentColor),
+                "BrandIcon" => new SolidColorBrush(accentColor),
                 "Footer" => new SolidColorBrush(muted),
                 _ => new SolidColorBrush(primary)
             };
@@ -679,6 +680,10 @@ public partial class MainWindow : Window
             cardBorder.BorderBrush = new SolidColorBrush(border);
         }
 
+        // Re-theme live chart strokes as well as text and surfaces. TrendBrush is
+        // the metric's category colour; the selected accent is the user-facing theme accent.
+        foreach (var chart in FindVisualChildren<Polyline>(MetricsList))
+            chart.Stroke = new SolidColorBrush(accentColor);
 
         SettingsButton.Background = new SolidColorBrush(light
             ? Color.FromArgb(235, 232, 239, 248) : Color.FromArgb(38, 52, 72, 94));
