@@ -473,7 +473,6 @@
     document.getElementById("temperatureUnits").value = displaySettings.temperatureUnits;
     document.getElementById("showUnavailable").checked = displaySettings.showUnavailable;
     document.getElementById("layoutSide").value = settings.layoutSide || "Справа";
-    document.getElementById("displayProfiles").checked = settings.displayProfiles !== false;
     document.getElementById("displayDetect").checked = settings.displayDetect !== false;
     document.getElementById("layoutOffset").value = settings.layoutOffset ?? "18";
     document.getElementById("topmost").checked = settings.topmost === true;
