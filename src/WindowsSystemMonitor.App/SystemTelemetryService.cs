@@ -18,6 +18,7 @@ public sealed class SystemTelemetryService : IDisposable
     private DateTime previousSample;
     private bool hasCpuBaseline;
     private bool hasNetworkBaseline;
+    private volatile bool hardwareEnabled = true;
 
     public IReadOnlyList<HardwareSensorDescriptor> SensorCatalog => hardware?.SensorCatalog ?? Array.Empty<HardwareSensorDescriptor>();
     public string? LastError { get; private set; }
@@ -44,6 +45,15 @@ public sealed class SystemTelemetryService : IDisposable
     public void SetInterval(TimeSpan interval)
     {
         timer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(interval.TotalMilliseconds, 250, 10000));
+    }
+
+    /// <summary>
+    /// Enables or disables hardware polling. Windows API counters (CPU load,
+    /// memory and network) remain active regardless of this preference.
+    /// </summary>
+    public void SetHardwareEnabled(bool enabled)
+    {
+        hardwareEnabled = enabled;
     }
 
     public void Start()
@@ -95,8 +105,11 @@ public sealed class SystemTelemetryService : IDisposable
                 AddMemory(current);
                 AddNetwork(current);
 
-                foreach (var sample in GetHardware().ReadSamples())
-                    current[sample.Key] = sample.Value;
+                if (hardwareEnabled)
+                {
+                    foreach (var sample in GetHardware().ReadSamples())
+                        current[sample.Key] = sample.Value;
+                }
 
                 return current;
             });
