@@ -12,6 +12,7 @@ public sealed class SettingsWindow : Window
     private readonly Dictionary<string,string> values;
     private readonly Action<string,string>? changed;
     private readonly StackPanel page = new() { Margin = new Thickness(22) };
+    private int currentSection;
     private readonly TextBlock status = new() { Foreground = Brushes.LightGreen, Margin = new Thickness(20,8,20,12) };
     private static string PathName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WindowsSystemMonitor", "settings-hub.json");
     private sealed record Item(string Key,string Name,string Kind,string Default,string Note,string[]? Options=null,double Min=0,double Max=100,string Suffix="");
@@ -46,6 +47,7 @@ public sealed class SettingsWindow : Window
 
     private void Show(int index)
     {
+        currentSection = index;
         page.Children.Clear(); var s=sections[index];
         page.Children.Add(new TextBlock{Text=s.Name,FontSize=25,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,6)});
         page.Children.Add(new TextBlock{Text=s.Description,Foreground=Brush("#A5ABC0"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,18)});
@@ -106,10 +108,16 @@ public sealed class SettingsWindow : Window
     private void RunAction(Item item)
     {
         changed?.Invoke(item.Key, "execute");
+        if (item.Key == "profiles.resetNow")
+        {
+            Close();
+            return;
+        }
         status.Text = "Действие передано";
         var refreshed = Load();
         values.Clear();
         foreach (var pair in refreshed) values[pair.Key] = pair.Value;
+        Show(currentSection);
     }
 
     private void Set(Item item,string value)
@@ -118,7 +126,10 @@ public sealed class SettingsWindow : Window
         try { Directory.CreateDirectory(Path.GetDirectoryName(PathName)!); File.WriteAllText(PathName,JsonSerializer.Serialize(values,new JsonSerializerOptions{WriteIndented=true})); status.Text="Сохранено"; changed?.Invoke(item.Key,value);
             var refreshed = Load();
             values.Clear();
-            foreach (var pair in refreshed) values[pair.Key] = pair.Value; }
+            foreach (var pair in refreshed) values[pair.Key] = pair.Value;
+            if (item.Key == "profiles.active" || item.Key.StartsWith("sensors.visible.", StringComparison.Ordinal))
+                Show(currentSection);
+        }
         catch(IOException){status.Text="Не удалось сохранить настройки: ошибка файла.";}
         catch(UnauthorizedAccessException){status.Text="Нет доступа для сохранения настроек.";}
     }
