@@ -169,21 +169,27 @@ public partial class MainWindow : Window
 
     private void RestoreMetricOrder()
     {
-        foreach (var name in _settings.MetricOrder)
+        // Hidden or not-yet-discovered sensors must not make visible indexes skip.
+        var visibleOrder = _settings.MetricOrder
+            .Where(id => Metrics.Any(metric => metric.Id == id || metric.Name == id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        for (var targetIndex = 0; targetIndex < visibleOrder.Count; targetIndex++)
         {
+            var id = visibleOrder[targetIndex];
             var currentIndex = -1;
-            for (var i = 0; i < Metrics.Count; i++)
+            for (var i = targetIndex; i < Metrics.Count; i++)
             {
-                if (string.Equals(Metrics[i].Id, name, StringComparison.Ordinal) ||
-                    string.Equals(Metrics[i].Name, name, StringComparison.Ordinal))
+                if (string.Equals(Metrics[i].Id, id, StringComparison.Ordinal) ||
+                    string.Equals(Metrics[i].Name, id, StringComparison.Ordinal))
                 {
                     currentIndex = i;
                     break;
                 }
             }
 
-            var targetIndex = _settings.MetricOrder.IndexOf(name);
-            if (currentIndex >= 0 && targetIndex >= 0 && targetIndex < Metrics.Count)
+            if (currentIndex >= 0 && currentIndex != targetIndex)
                 Metrics.Move(currentIndex, targetIndex);
         }
     }
@@ -333,6 +339,7 @@ public partial class MainWindow : Window
 
         // Read and parse the settings file once per synchronization pass, not once per sensor.
         var visibility = LoadSettingsHubValues();
+        var added = false;
         foreach (var sensor in _telemetry.SensorCatalog)
         {
             if (!visibility.TryGetValue($"sensors.visible.{sensor.Id}", out var saved) ||
@@ -341,7 +348,20 @@ public partial class MainWindow : Window
                 continue;
 
             Metrics.Add(new MetricRow(sensor.Id, sensor.DisplayName, sensor.Category, sensor.Unit));
+            added = true;
+        }
+
+        if (added)
+        {
             RestoreMetricOrder();
+            ApplyResponsiveLayout();
+            ApplyCardStyle(
+                cornerRadius: LoadNumericSetting("appearance.radius", 10),
+                spacing: LoadNumericSetting("layout.spacing", 8),
+                minHeight: LoadNumericSetting("layout.height", 92));
+            ApplyTheme(
+                LoadStringSetting("appearance.theme", "Тёмная"),
+                LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
         }
     }
 
@@ -364,6 +384,14 @@ public partial class MainWindow : Window
         {
             Metrics.Add(new MetricRow(sensorId, displayName, categoryName, unit));
             RestoreMetricOrder();
+            ApplyResponsiveLayout();
+            ApplyCardStyle(
+                cornerRadius: LoadNumericSetting("appearance.radius", 10),
+                spacing: LoadNumericSetting("layout.spacing", 8),
+                minHeight: LoadNumericSetting("layout.height", 92));
+            ApplyTheme(
+                LoadStringSetting("appearance.theme", "Тёмная"),
+                LoadStringSetting("appearance.accent", "Сине-фиолетовый"));
         }
         else if (!visible && existing is not null)
         {
