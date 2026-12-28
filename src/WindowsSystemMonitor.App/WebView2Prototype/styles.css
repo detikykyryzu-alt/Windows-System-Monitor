@@ -186,7 +186,8 @@ body {
 .metric-card.unavailable .metric-icon { opacity: .58; }
 .metric-card.format-number .metric-chart { display: none; }
 .metric-card.format-graph .metric-reading { display: none; }
-.footer { display: flex; align-items: center; gap: 7px; padding: 10px 3px 2px; color: #8292aa; font-size: 9px; line-height: 1.4; }
+.footer { display: none; align-items: center; gap: 7px; padding: 10px 3px 2px; color: #8292aa; font-size: 9px; line-height: 1.4; }
+.footer.error { display: flex; }
 .footer-dot { width: 5px; height: 5px; background: #8d9bb0; box-shadow: none; }
 .footer.error .footer-dot { background: #ed8c91; box-shadow: 0 0 8px rgba(237,140,145,.6); }
 [hidden] { display: none !important; }
