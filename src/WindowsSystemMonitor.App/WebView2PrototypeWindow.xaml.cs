@@ -1207,7 +1207,18 @@ public partial class WebView2PrototypeWindow : Window
                 break;
 
             case "general.start":
-                ApplyStartupSetting(bool.TryParse(value, out var startupEnabled) && startupEnabled);
+                var enableStartup = bool.TryParse(value, out var startupEnabled) && startupEnabled;
+                var approvalRequired = !settings.TryGetValue("diagnostics.approval", out var approvalValue) ||
+                                       !bool.TryParse(approvalValue, out var requireApproval) || requireApproval;
+                if (enableStartup && approvalRequired &&
+                    MessageBox.Show(this,
+                        "Разрешить добавление Windows System Monitor в автозапуск текущего пользователя?",
+                        "Подтверждение изменения системы", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                {
+                    SaveSettingsHubValue("general.start", "false");
+                    break;
+                }
+                ApplyStartupSetting(enableStartup);
                 break;
 
             case "general.login":
