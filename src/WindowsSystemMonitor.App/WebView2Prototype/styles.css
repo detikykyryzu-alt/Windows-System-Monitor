@@ -97,6 +97,8 @@ body {
   border-color: rgba(157, 181, 232, .24);
   background: rgba(104, 127, 174, .22);
 }
+.settings-full-button { width: 100%; margin: 0 0 10px; padding: 8px 10px; border: 1px solid rgba(157,181,232,.28); border-radius: 8px; color: #edf2ff; background: rgba(104,127,174,.2); font: inherit; font-size: 10px; cursor: pointer; }
+.settings-full-button:hover { background: rgba(104,127,174,.32); }
 .settings-heading { margin: 2px 0 9px; font-size: 12px; font-weight: 650; }
 .setting-row { display: grid; grid-template-columns: 1fr 112px; align-items: center; gap: 8px; margin: 9px 0; color: #dce5f7; font-size: 11px; }
 .setting-row input { width: 100%; accent-color: #9d8cff; }
