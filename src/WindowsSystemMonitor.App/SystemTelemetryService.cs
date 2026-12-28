@@ -1,0 +1,141 @@
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
+using System.Windows.Threading;
+
+namespace WindowsSystemMonitor.App;
+
+public sealed record MetricSample(string Value, string Unit, string State);
+
+public sealed class SystemTelemetryService : IDisposable
+{
+    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private ulong previousIdle;
+    private ulong previousKernel;
+    private ulong previousUser;
+    private long previousNetworkBytes;
+    private DateTime previousSample;
+    private bool hasCpuBaseline;
+    private bool hasNetworkBaseline;
+
+    public event Action<IReadOnlyDictionary<string, MetricSample>>? SamplesUpdated;
+
+    public SystemTelemetryService()
+    {
+        timer.Tick += (_, _) => Poll();
+    }
+
+    public void Start()
+    {
+        Poll();
+        timer.Start();
+    }
+
+    public void Dispose() => timer.Stop();
+
+    private void Poll()
+    {
+        var samples = new Dictionary<string, MetricSample>(StringComparer.Ordinal);
+        AddCpuLoad(samples);
+        AddMemory(samples);
+        AddNetwork(samples);
+        SamplesUpdated?.Invoke(samples);
+    }
+
+    private void AddCpuLoad(Dictionary<string, MetricSample> samples)
+    {
+        if (!GetSystemTimes(out var idle, out var kernel, out var user))
+            return;
+
+        var idleNow = idle.ToUInt64();
+        var kernelNow = kernel.ToUInt64();
+        var userNow = user.ToUInt64();
+
+        if (hasCpuBaseline)
+        {
+            var idleDelta = idleNow - previousIdle;
+            var totalDelta = (kernelNow - previousKernel) + (userNow - previousUser);
+            var busyDelta = totalDelta > idleDelta ? totalDelta - idleDelta : 0;
+            var percent = totalDelta == 0 ? 0 : Math.Clamp(busyDelta * 100d / totalDelta, 0, 100);
+            samples["cpu.load"] = new MetricSample(percent.ToString("0.0"), "%", "Windows API");
+        }
+
+        previousIdle = idleNow;
+        previousKernel = kernelNow;
+        previousUser = userNow;
+        hasCpuBaseline = true;
+    }
+
+    private static void AddMemory(Dictionary<string, MetricSample> samples)
+    {
+        var status = new MemoryStatusEx { dwLength = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+        if (!GlobalMemoryStatusEx(ref status))
+            return;
+
+        samples["memory.usage"] = new MetricSample(status.dwMemoryLoad.ToString(), "%", "Windows API");
+    }
+
+    private void AddNetwork(Dictionary<string, MetricSample> samples)
+    {
+        long bytes;
+        try
+        {
+            bytes = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(network => network.OperationalStatus == OperationalStatus.Up &&
+                                  network.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
+                                  network.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
+                .Sum(network =>
+                {
+                    var statistics = network.GetIPv4Statistics();
+                    return (long)statistics.BytesReceived + statistics.BytesSent;
+                });
+        }
+        catch (NetworkInformationException)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if (hasNetworkBaseline)
+        {
+            var elapsed = (now - previousSample).TotalSeconds;
+            var delta = Math.Max(0, bytes - previousNetworkBytes);
+            if (elapsed > 0)
+            {
+                var megabits = delta * 8d / elapsed / 1_000_000d;
+                samples["network.throughput"] = new MetricSample(megabits.ToString("0.00"), "Мбит/с", "Windows Network API");
+            }
+        }
+
+        previousNetworkBytes = bytes;
+        previousSample = now;
+        hasNetworkBaseline = true;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetSystemTimes(out NativeFileTime idleTime, out NativeFileTime kernelTime, out NativeFileTime userTime);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeFileTime
+    {
+        public uint Low;
+        public uint High;
+        public readonly ulong ToUInt64() => ((ulong)High << 32) | Low;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct MemoryStatusEx
+    {
+        public uint dwLength;
+        public uint dwMemoryLoad;
+        public ulong ullTotalPhys;
+        public ulong ullAvailPhys;
+        public ulong ullTotalPageFile;
+        public ulong ullAvailPageFile;
+        public ulong ullTotalVirtual;
+        public ulong ullAvailVirtual;
+        public ulong ullAvailExtendedVirtual;
+    }
+}
