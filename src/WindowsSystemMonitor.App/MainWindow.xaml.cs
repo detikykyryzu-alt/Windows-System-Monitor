@@ -55,6 +55,8 @@ public partial class MainWindow : Window
         {
             ApplyAdaptiveBounds(initial: true);
             RestoreWindowSettings();
+            if (LoadBooleanSetting("general.start"))
+                ApplyStartupSetting(true);
             ApplyResponsiveLayout();
             _isReady = true;
             _telemetry = new SystemTelemetryService();
