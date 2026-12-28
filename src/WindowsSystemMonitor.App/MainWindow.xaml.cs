@@ -665,7 +665,8 @@ public partial class MainWindow : Window
                 var executablePath = Environment.ProcessPath;
                 if (string.IsNullOrWhiteSpace(executablePath))
                     throw new InvalidOperationException("Не удалось определить путь к исполняемому файлу приложения.");
-                var startHidden = !LoadBooleanSetting("general.login", fallback: true);
+                var startHidden = !LoadBooleanSetting("general.login", fallback: true) &&
+                    LoadBooleanSetting("general.tray", fallback: true);
                 var startupArguments = startHidden ? " --start-hidden" : string.Empty;
                 runKey.SetValue(valueName, $"\"{executablePath}\"{startupArguments}");
             }
