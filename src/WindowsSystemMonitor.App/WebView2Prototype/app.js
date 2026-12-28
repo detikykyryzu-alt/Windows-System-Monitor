@@ -398,6 +398,11 @@
     document.getElementById("graphInterval").value = settings.graphInterval || "1 секунда";
     document.getElementById("temperatureUnits").value = displaySettings.temperatureUnits;
     document.getElementById("showUnavailable").checked = displaySettings.showUnavailable;
+    document.getElementById("layoutSide").value = settings.layoutSide || "Справа";
+    document.getElementById("layoutOffset").value = settings.layoutOffset ?? "18";
+    document.getElementById("topmost").checked = settings.topmost === true;
+    document.getElementById("layoutLock").checked = settings.layoutLock === true;
+    document.getElementById("layoutResize").checked = settings.layoutResize !== false;
   }
 
   function persistRangeSetting(key, value, immediate = false) {
@@ -439,6 +444,7 @@
     });
     document.getElementById("appearancePage").hidden = tabName !== "appearance";
     document.getElementById("sensorsPage").hidden = tabName !== "sensors";
+    document.getElementById("placementPage").hidden = tabName !== "placement";
     catalogVisible = tabName === "sensors";
     if (catalogVisible) renderCatalog();
   }
@@ -452,6 +458,20 @@
   });
   catalogSearch.addEventListener("input", renderCatalog);
   catalogCategory.addEventListener("change", renderCatalog);
+
+  document.getElementById("layoutSide").addEventListener("change", event => {
+    postToHost({ type: "appearanceSetting", key: "layout.side", value: event.target.value });
+  });
+  bindRange("layoutOffset", "--layout-offset", "layout.offset", value => value + "px");
+  document.getElementById("topmost").addEventListener("change", event => {
+    postToHost({ type: "appearanceSetting", key: "behavior.topmost", value: String(event.target.checked) });
+  });
+  document.getElementById("layoutLock").addEventListener("change", event => {
+    postToHost({ type: "appearanceSetting", key: "layout.lock", value: String(event.target.checked) });
+  });
+  document.getElementById("layoutResize").addEventListener("change", event => {
+    postToHost({ type: "appearanceSetting", key: "layout.resize", value: String(event.target.checked) });
+  });
 
   bindRange("panelOpacity", "--panel-opacity", "appearance.panelOpacity", value => (value / 100).toFixed(2));
   bindRange("cardOpacity", "--cards-opacity", "appearance.cardOpacity", value => (value / 100).toFixed(2));
