@@ -152,7 +152,11 @@ public sealed class SettingsWindow : Window
         changed?.Invoke(item.Key, "execute");
         if (item.Key == "profiles.resetNow")
         {
-            // Keep the settings window open when the user cancels the confirmation.
+            // Refresh either the reset defaults or the unchanged values after cancellation.
+            var resetValues = Load();
+            values.Clear();
+            foreach (var pair in resetValues) values[pair.Key] = pair.Value;
+            Show(currentSection);
             return;
         }
         status.Text = "Действие передано";
