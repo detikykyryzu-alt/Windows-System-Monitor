@@ -142,14 +142,10 @@ public partial class MainWindow : Window
                 case "MetricValue": text.FontSize = valueSize; break;
                 case "MetricUnit": text.FontSize = unitSize; break;
                 case "MetricIcon": text.FontSize = 17d * iconScale; break;
-                case "MetricName":
-                case "MetricCategory":
-                case "MetricState":
-                case "MetricValue":
-                case "MetricUnit":
-                    text.TextAlignment = contentAlignment;
-                    break;
             }
+
+            if (text.Tag as string is "MetricName" or "MetricCategory" or "MetricState" or "MetricValue" or "MetricUnit")
+                text.TextAlignment = contentAlignment;
         }
 
         foreach (var chart in FindVisualChildren<Polyline>(MetricsList))
