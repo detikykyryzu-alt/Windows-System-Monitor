@@ -36,6 +36,18 @@
           <span>Расстояние между карточками</span>
           <input id="cardGap" type="range" min="2" max="16" value="7">
         </label>
+        <label class="setting-row setting-choice">
+          <span>Формат карточек</span>
+          <select id="cardFormat"><option>Авто</option><option>Число</option><option>График</option></select>
+        </label>
+        <label class="setting-row setting-choice">
+          <span>Единицы температуры</span>
+          <select id="temperatureUnits"><option>Авто</option><option>Цельсий</option><option>Фаренгейт</option><option>Кельвин</option></select>
+        </label>
+        <label class="setting-row setting-check">
+          <span>Показывать датчики без показаний</span>
+          <input id="showUnavailable" type="checkbox" checked>
+        </label>
         <p class="settings-note">Прозрачность и интервал синхронизируются с настройками приложения.</p>
       </section>
 
