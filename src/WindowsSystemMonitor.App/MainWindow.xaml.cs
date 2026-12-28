@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -12,12 +14,20 @@ public partial class MainWindow : Window
 {
     private Point _dragStartPoint;
     private MetricRow? _dragCandidate;
+    private WidgetSettings _settings = new();
+    private bool _isReady;
 
     public ObservableCollection<MetricRow> Metrics { get; } = [];
+
+    private static string SettingsPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "WindowsSystemMonitor",
+        "widget-settings.json");
 
     public MainWindow()
     {
         InitializeComponent();
+        _settings = LoadSettings();
 
         foreach (var sensor in DefaultSensorCatalog.Create())
         {
@@ -27,10 +37,23 @@ public partial class MainWindow : Window
                 sensor.Unit));
         }
 
+        RestoreMetricOrder();
         DataContext = this;
-        Loaded += (_, _) => ApplyAdaptiveBounds(initial: true);
+
+        Loaded += (_, _) =>
+        {
+            ApplyAdaptiveBounds(initial: true);
+            RestoreWindowSettings();
+            _isReady = true;
+        };
+        SizeChanged += (_, _) => SaveSettingsIfReady();
+        LocationChanged += (_, _) => SaveSettingsIfReady();
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
-        Closed += (_, _) => SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        Closed += (_, _) =>
+        {
+            SaveSettings();
+            SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        };
     }
 
     private void ApplyAdaptiveBounds(bool initial)
@@ -54,9 +77,50 @@ public partial class MainWindow : Window
         Top = Math.Clamp(Top, workArea.Top + 8, Math.Max(workArea.Top + 8, workArea.Bottom - Height - 8));
     }
 
+    private void RestoreWindowSettings()
+    {
+        if (_settings.Width > 0 && _settings.Height > 0)
+        {
+            Width = Math.Clamp(_settings.Width, MinWidth, Math.Max(MinWidth, SystemParameters.WorkArea.Width - 16));
+            Height = Math.Clamp(_settings.Height, MinHeight, Math.Max(MinHeight, SystemParameters.WorkArea.Height - 16));
+            Left = _settings.Left;
+            Top = _settings.Top;
+            ApplyAdaptiveBounds(initial: false);
+        }
+
+        var transparency = Math.Clamp(_settings.Transparency, 0.55, 1.0);
+        TransparencySlider.Value = transparency * 100;
+        WidgetSurface.Opacity = transparency;
+        TransparencyValue.Text = $"{transparency * 100:0}%";
+    }
+
+    private void RestoreMetricOrder()
+    {
+        foreach (var name in _settings.MetricOrder)
+        {
+            var currentIndex = -1;
+            for (var i = 0; i < Metrics.Count; i++)
+            {
+                if (string.Equals(Metrics[i].Name, name, StringComparison.Ordinal))
+                {
+                    currentIndex = i;
+                    break;
+                }
+            }
+
+            var targetIndex = _settings.MetricOrder.IndexOf(name);
+            if (currentIndex >= 0 && targetIndex >= 0 && targetIndex < Metrics.Count)
+                Metrics.Move(currentIndex, targetIndex);
+        }
+    }
+
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
-        Dispatcher.BeginInvoke(() => ApplyAdaptiveBounds(initial: false));
+        Dispatcher.BeginInvoke(() =>
+        {
+            ApplyAdaptiveBounds(initial: false);
+            SaveSettingsIfReady();
+        });
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -74,6 +138,11 @@ public partial class MainWindow : Window
         var value = Math.Clamp(e.NewValue, 55, 100);
         WidgetSurface.Opacity = value / 100d;
         TransparencyValue.Text = $"{value:0}%";
+        if (_isReady)
+        {
+            _settings.Transparency = value / 100d;
+            SaveSettings();
+        }
     }
 
     private void Metrics_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -111,7 +180,71 @@ public partial class MainWindow : Window
         var oldIndex = Metrics.IndexOf(source);
         var newIndex = Metrics.IndexOf(target);
         if (oldIndex >= 0 && newIndex >= 0)
+        {
             Metrics.Move(oldIndex, newIndex);
+            SaveSettingsIfReady();
+        }
+    }
+
+    private void SaveSettingsIfReady()
+    {
+        if (!_isReady)
+            return;
+
+        _settings.Width = Width;
+        _settings.Height = Height;
+        _settings.Left = Left;
+        _settings.Top = Top;
+        _settings.MetricOrder = Metrics.Select(metric => metric.Name).ToList();
+        SaveSettings();
+    }
+
+    private void SaveSettings()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(SettingsPath);
+            if (string.IsNullOrWhiteSpace(directory))
+                return;
+
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(_settings, new JsonSerializerOptions
+            {
+                WriteIndented = true
+            }));
+        }
+        catch (IOException)
+        {
+            // Configuration persistence is best-effort; the widget remains usable.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Configuration persistence is best-effort; the widget remains usable.
+        }
+    }
+
+    private static WidgetSettings LoadSettings()
+    {
+        try
+        {
+            if (!File.Exists(SettingsPath))
+                return new WidgetSettings();
+
+            return JsonSerializer.Deserialize<WidgetSettings>(File.ReadAllText(SettingsPath))
+                   ?? new WidgetSettings();
+        }
+        catch (IOException)
+        {
+            return new WidgetSettings();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return new WidgetSettings();
+        }
+        catch (JsonException)
+        {
+            return new WidgetSettings();
+        }
     }
 
     private static string GetCategoryName(SensorCategory category) => category switch
@@ -124,4 +257,14 @@ public partial class MainWindow : Window
         SensorCategory.Cooling => "Вентиляторы",
         _ => "Другое"
     };
+
+    private sealed class WidgetSettings
+    {
+        public double Width { get; set; }
+        public double Height { get; set; }
+        public double Left { get; set; }
+        public double Top { get; set; }
+        public double Transparency { get; set; } = 0.92;
+        public List<string> MetricOrder { get; set; } = [];
+    }
 }
