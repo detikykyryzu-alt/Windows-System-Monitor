@@ -25,13 +25,12 @@ public sealed class SettingsWindow : Window
     // disable them until their behavior is wired to a real application subsystem.
     private static readonly HashSet<string> PendingSettings = new(StringComparer.Ordinal)
     {
-        "general.login", "appearance.animations",
-        "layout.mode", "layout.free", "layout.workarea",
+        "appearance.animations",
+        "layout.mode", "layout.free",
         "sensors.source", "sensors.unavailable", "sensors.units",
         "sensors.thresholds", "sensors.categories",
         "cards.format", "cards.period", "cards.threshold",
-        "display.detect", "display.target", "display.profiles", "display.dpi",
-        "display.workarea", "display.portrait", "display.reflow",
+        "display.target", "display.profiles", "display.dpi", "display.portrait",
         "performance.perSensor", "performance.graph", "performance.hidden",
         "performance.fullscreen", "performance.budget",
         "diagnostics.log", "diagnostics.approval"
