@@ -105,8 +105,25 @@ public sealed class SettingsWindow : Window
         var input=new TextBox{Text=current,Width=150,Padding=new Thickness(5)}; input.LostFocus+=(_,_)=>Set(item,input.Text); return input;
     }
 
-    private void RunAction(Item item)
+    private async void RunAction(Item item)
     {
+        if (item.Key == "updates.checkNow")
+        {
+            status.Text = "Проверка GitHub Releases…";
+            var result = await UpdateService.CheckAsync();
+            var details = result.UpdateAvailable
+                ? $"Доступна версия {result.LatestVersion}.\\n\\n{result.ReleaseNotes}"
+                : result.Message;
+            MessageBox.Show(this,
+                $"Установленная версия: {result.CurrentVersion}\\nПоследняя версия: {result.LatestVersion}\\n\\n{details}",
+                "Обновления Windows System Monitor",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            status.Text = result.UpdateAvailable
+                ? "Новая версия найдена. Страница релиза: github.com/detikykyryzu-alt/Windows-System-Monitor/releases"
+                : result.Message;
+            return;
+        }
+
         changed?.Invoke(item.Key, "execute");
         if (item.Key == "profiles.resetNow")
         {
@@ -150,7 +167,8 @@ public sealed class SettingsWindow : Window
             Choice("general.language","Язык интерфейса","Русский","Язык меню и уведомлений.","Русский"),
             Choice("general.updates","Проверка обновлений","Автоматически","Режим обновлений.","Автоматически","Вручную","Отключено"),
             Check("general.restore","Восстанавливать положение и профиль","true","Последняя геометрия и активный профиль."),
-            Check("general.resetConfirm","Подтверждать полный сброс","true","Защита от случайного сброса.")]),
+            Check("general.resetConfirm","Подтверждать полный сброс","true","Защита от случайного сброса."),
+            new Item("updates.checkNow","Проверить обновления сейчас","action","","Проверить GitHub Releases и показать установленную и последнюю версии.")]),
         new("Внешний вид","Темы, прозрачность, цвета и плотность.",[
             Choice("appearance.theme","Тема","Тёмная","Светлая, тёмная или системная.","Тёмная","Светлая","Системная"),
             Choice("appearance.accent","Акцентный цвет","Сине-фиолетовый","Цвет выделения и графиков.","Сине-фиолетовый","Синий","Фиолетовый","Зелёный","Пользовательский"),
