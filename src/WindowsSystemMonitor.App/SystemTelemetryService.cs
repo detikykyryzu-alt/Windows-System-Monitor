@@ -14,8 +14,9 @@ public sealed class SystemTelemetryService : IDisposable
     private ulong previousIdle;
     private ulong previousKernel;
     private ulong previousUser;
-    private long previousNetworkBytes;
-    private DateTime previousSample;
+    private long previousReceivedBytes;
+    private long previousSentBytes;
+    private DateTime previousNetworkSample;
     private bool hasCpuBaseline;
     private bool hasNetworkBaseline;
     private volatile bool hardwareEnabled = true;
@@ -170,26 +171,31 @@ public sealed class SystemTelemetryService : IDisposable
         if (!GlobalMemoryStatusEx(ref status))
             return;
 
+        var totalBytes = status.ullTotalPhys;
+        var availableBytes = status.ullAvailPhys;
+        var usedBytes = totalBytes >= availableBytes ? totalBytes - availableBytes : 0;
         samples["memory.usage"] = new MetricSample(status.dwMemoryLoad.ToString(), "%", "Windows API");
+        samples["memory.used"] = new MetricSample(ToGigabytes(usedBytes), "ГБ", "Windows API");
+        samples["memory.available"] = new MetricSample(ToGigabytes(availableBytes), "ГБ", "Windows API");
     }
 
     private void AddNetwork(Dictionary<string, MetricSample> samples)
     {
-        long bytes;
+        long receivedBytes;
+        long sentBytes;
         try
         {
-            bytes = NetworkInterface.GetAllNetworkInterfaces()
+            var interfaces = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(network => network.OperationalStatus == OperationalStatus.Up &&
                                   (network.NetworkInterfaceType is NetworkInterfaceType.Ethernet
                                       or NetworkInterfaceType.FastEthernetT
                                       or NetworkInterfaceType.GigabitEthernet
                                       or NetworkInterfaceType.Wireless80211) &&
                                   !IsVirtualOrTunnelAdapter(network))
-                .Sum(network =>
-                {
-                    var statistics = network.GetIPv4Statistics();
-                    return (long)statistics.BytesReceived + statistics.BytesSent;
-                });
+                .Select(network => network.GetIPv4Statistics())
+                .ToArray();
+            receivedBytes = interfaces.Sum(statistics => (long)statistics.BytesReceived);
+            sentBytes = interfaces.Sum(statistics => (long)statistics.BytesSent);
         }
         catch (NetworkInformationException)
         {
@@ -199,19 +205,24 @@ public sealed class SystemTelemetryService : IDisposable
         var now = DateTime.UtcNow;
         if (hasNetworkBaseline)
         {
-            var elapsed = (now - previousSample).TotalSeconds;
-            var delta = Math.Max(0, bytes - previousNetworkBytes);
+            var elapsed = (now - previousNetworkSample).TotalSeconds;
             if (elapsed > 0)
             {
-                var megabits = delta * 8d / elapsed / 1_000_000d;
-                samples["network.throughput"] = new MetricSample(megabits.ToString("0.00"), "Мбит/с", "Windows Network API");
+                var receivedRate = Math.Max(0, receivedBytes - previousReceivedBytes) * 8d / elapsed / 1_000_000d;
+                var sentRate = Math.Max(0, sentBytes - previousSentBytes) * 8d / elapsed / 1_000_000d;
+                samples["network.receive"] = new MetricSample(receivedRate.ToString("0.00"), "Мбит/с", "Windows Network API");
+                samples["network.send"] = new MetricSample(sentRate.ToString("0.00"), "Мбит/с", "Windows Network API");
             }
         }
 
-        previousNetworkBytes = bytes;
-        previousSample = now;
+        previousReceivedBytes = receivedBytes;
+        previousSentBytes = sentBytes;
+        previousNetworkSample = now;
         hasNetworkBaseline = true;
     }
+
+    private static string ToGigabytes(ulong bytes) =>
+        (bytes / 1024d / 1024d / 1024d).ToString("0.0");
 
     private static bool IsVirtualOrTunnelAdapter(NetworkInterface network)
     {
