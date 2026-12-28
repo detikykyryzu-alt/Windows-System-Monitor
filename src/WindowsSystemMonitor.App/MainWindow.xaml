@@ -24,7 +24,6 @@
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="44"/>
-                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
@@ -42,29 +41,7 @@
                         Click="SettingsButton_Click"/>
             </Grid>
 
-            <Border x:Name="SettingsPanel" Grid.Row="1"
-                    Background="#F0222B3D" BorderBrush="#40536A88"
-                    BorderThickness="1" CornerRadius="10"
-                    Padding="12" Margin="0,4,0,10"
-                    Visibility="Collapsed">
-                <StackPanel>
-                    <TextBlock Text="ВНЕШНИЙ ВИД" FontSize="10"
-                               FontWeight="Bold" Foreground="#B7C5D9"/>
-                    <DockPanel Margin="0,10,0,0">
-                        <TextBlock Text="Прозрачность" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TransparencyValue" Text="92%"
-                                   DockPanel.Dock="Right" Foreground="#B7C5D9"/>
-                    </DockPanel>
-                    <Slider x:Name="TransparencySlider" Minimum="55" Maximum="100"
-                            Value="92" Margin="0,6,0,0"
-                            ValueChanged="TransparencySlider_ValueChanged"/>
-                    <TextBlock Text="Размер меняется перетаскиванием краёв панели."
-                               Foreground="{StaticResource SecondaryText}"
-                               TextWrapping="Wrap" FontSize="10" Margin="0,8,0,0"/>
-                </StackPanel>
-            </Border>
-
-            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto"
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl x:Name="MetricsList" ItemsSource="{Binding Metrics}"
                               AllowDrop="True"
@@ -82,7 +59,13 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel>
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="20"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <StackPanel Grid.Row="0">
                                         <TextBlock Text="{Binding Name}" FontSize="13"
                                                    FontWeight="SemiBold"
                                                    TextTrimming="CharacterEllipsis"/>
@@ -92,7 +75,14 @@
                                         <TextBlock Text="{Binding State}"
                                                    Foreground="#C6A96A" FontSize="9"
                                                    TextWrapping="Wrap" Margin="0,6,0,0"/>
-                                    </StackPanel>
+                                        </StackPanel>
+                                        <Polyline Grid.Row="1" Points="{Binding TrendPoints}"
+                                                  Stroke="#718DD8" StrokeThickness="1.6"
+                                                  StrokeLineJoin="Round" Stretch="Fill"
+                                                  Width="100" Height="18"
+                                                  HorizontalAlignment="Left"
+                                                  Margin="0,5,0,0"/>
+                                    </Grid>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
                                         <TextBlock Text="{Binding Value}" Foreground="#E5ECF8"
                                                    FontSize="16" FontWeight="SemiBold"
