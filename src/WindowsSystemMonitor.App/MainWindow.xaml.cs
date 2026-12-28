@@ -194,6 +194,9 @@ public partial class MainWindow : Window
                 cardPadding * densityScale, cardPadding * densityScale);
 
         ApplyGraphSettings();
+        var showUnavailable = LoadBooleanSetting("sensors.unavailable", fallback: true);
+        foreach (var metric in Metrics)
+            metric.SetShowUnavailable(showUnavailable);
     }
 
     private void ApplyGraphSettings()
@@ -813,6 +816,12 @@ public partial class MainWindow : Window
         else if (key == "sensors.openCatalog")
         {
             _ = OpenSensorCatalogAsync();
+        }
+        else if (key == "sensors.unavailable")
+        {
+            var showUnavailable = LoadBooleanSetting("sensors.unavailable", fallback: true);
+            foreach (var metric in Metrics)
+                metric.SetShowUnavailable(showUnavailable);
         }
         else if (key == "diagnostics.report")
         {
