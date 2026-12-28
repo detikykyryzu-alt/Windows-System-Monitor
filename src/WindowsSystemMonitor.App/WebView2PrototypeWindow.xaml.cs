@@ -688,6 +688,8 @@ public partial class WebView2PrototypeWindow : Window
                 state = available ? sample!.State : "Нет актуального показания",
                 available,
                 visible,
+                thresholdLow = settings.GetValueOrDefault($"sensors.threshold.{definition.Id}.low", ""),
+                thresholdHigh = settings.GetValueOrDefault($"sensors.threshold.{definition.Id}.high", ""),
                 isDefault = true
             };
         });
@@ -710,6 +712,8 @@ public partial class WebView2PrototypeWindow : Window
                     state = available ? sample!.State : "Датчик обнаружен, но показание недоступно",
                     available,
                     visible,
+                    thresholdLow = settings.GetValueOrDefault($"sensors.threshold.{sensor.Id}.low", ""),
+                    thresholdHigh = settings.GetValueOrDefault($"sensors.threshold.{sensor.Id}.high", ""),
                     isDefault = false
                 };
             })
@@ -748,6 +752,10 @@ public partial class WebView2PrototypeWindow : Window
                                !bool.TryParse(sensorSearchValue, out var isSensorSearchEnabled) || isSensorSearchEnabled,
                 sensorCategories = !settings.TryGetValue("sensors.categories", out var sensorCategoriesValue) ||
                                    !bool.TryParse(sensorCategoriesValue, out var isSensorCategoriesEnabled) || isSensorCategoriesEnabled,
+                sensorsThresholdsEnabled = settings.TryGetValue("sensors.thresholds", out var sensorsThresholdsValue) &&
+                                           bool.TryParse(sensorsThresholdsValue, out var areSensorsThresholdsEnabled) && areSensorsThresholdsEnabled,
+                cardsThresholdEnabled = settings.TryGetValue("cards.threshold", out var cardsThresholdValue) &&
+                                        bool.TryParse(cardsThresholdValue, out var areCardsThresholdsEnabled) && areCardsThresholdsEnabled,
                 cardsPeriod = settings.GetValueOrDefault("cards.period", "60 секунд"),
                 graphInterval = settings.GetValueOrDefault("performance.graph", "1 секунда"),
                 temperatureUnits = settings.GetValueOrDefault("sensors.units", "Авто"),
@@ -796,6 +804,16 @@ public partial class WebView2PrototypeWindow : Window
         }));
     }
 
+    private static string NormalizeThreshold(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "";
+        return double.TryParse(value, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed)
+            ? parsed.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)
+            : "";
+    }
+
     private static bool ReadVisibility(
         IReadOnlyDictionary<string, string> settings,
         string id,
@@ -834,6 +852,40 @@ public partial class WebView2PrototypeWindow : Window
 
                 case "openSettingsHub":
                     Dispatcher.BeginInvoke(new Action(OpenSettingsHub));
+                    break;
+
+                case "sensorThreshold":
+                    var thresholdSensorId = message.RootElement.GetProperty("id").GetString();
+                    var lowText = message.RootElement.GetProperty("low").GetString() ?? "";
+                    var highText = message.RootElement.GetProperty("high").GetString() ?? "";
+                    var sensorExists = !string.IsNullOrWhiteSpace(thresholdSensorId) &&
+                        (DefaultSensorCatalog.Create().Any(sensor => sensor.Id == thresholdSensorId) ||
+                         telemetry?.SensorCatalog.Any(sensor => sensor.Id == thresholdSensorId) == true);
+                    var lowValid = string.IsNullOrWhiteSpace(lowText) ||
+                        (double.TryParse(lowText, System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out var lowValue) && double.IsFinite(lowValue));
+                    var highValid = string.IsNullOrWhiteSpace(highText) ||
+                        (double.TryParse(highText, System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out var highValue) && double.IsFinite(highValue));
+                    var ordered = !double.TryParse(lowText, System.Globalization.NumberStyles.Float,
+                                      System.Globalization.CultureInfo.InvariantCulture, out var parsedLow) ||
+                                  !double.TryParse(highText, System.Globalization.NumberStyles.Float,
+                                      System.Globalization.CultureInfo.InvariantCulture, out var parsedHigh) ||
+                                  parsedLow <= parsedHigh;
+                    if (sensorExists && lowValid && highValid && ordered)
+                    {
+                        SaveSettingsHubValue($"sensors.threshold.{thresholdSensorId}.low", NormalizeThreshold(lowText));
+                        SaveSettingsHubValue($"sensors.threshold.{thresholdSensorId}.high", NormalizeThreshold(highText));
+                        PublishSamples();
+                    }
+                    else
+                    {
+                        Browser.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new
+                        {
+                            type = "settings-error",
+                            message = "Проверьте значения порогов: они должны быть числами, нижний порог не выше верхнего."
+                        }));
+                    }
                     break;
 
                 case "sensorVisibility":
