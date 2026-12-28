@@ -102,7 +102,7 @@ public partial class WebView2PrototypeWindow : Window
                      bool.TryParse(lockValue, out var isLocked) && isLocked;
         var resizeEnabled = !settings.TryGetValue("layout.resize", out var resizeValue) ||
                             !bool.TryParse(resizeValue, out var canResize) || canResize;
-        ResizeMode = resizeEnabled ? ResizeMode.CanResize : ResizeMode.NoResize;
+        ResizeMode = resizeEnabled ? System.Windows.ResizeMode.CanResize : System.Windows.ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.Manual;
         var workArea = SystemParameters.WorkArea;
         Width = Math.Min(Width, Math.Max(MinWidth, workArea.Width - 16));
