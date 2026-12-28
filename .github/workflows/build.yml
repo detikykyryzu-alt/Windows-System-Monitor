@@ -29,6 +29,8 @@ jobs:
         run: dotnet restore WindowsSystemMonitor.sln
       - name: Build Release
         run: dotnet build WindowsSystemMonitor.sln --configuration Release --no-restore
+      - name: Run automated tests
+        run: dotnet test WindowsSystemMonitor.sln --configuration Release --no-build --verbosity normal
       - name: Publish self-contained single-file app
         shell: pwsh
         run: |
