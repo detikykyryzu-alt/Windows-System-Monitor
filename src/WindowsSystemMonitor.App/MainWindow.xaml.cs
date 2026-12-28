@@ -200,11 +200,11 @@ public partial class MainWindow : Window
         _settings.HiddenMetricIds = all.Except(visible).ToList();
         foreach (var sensorId in all)
             ApplySensorVisibility(sensorId, visible.Contains(sensorId));
-        PersistSensorVisibilitySettings();
+        PersistSensorVisibilitySettings(_settings.HiddenMetricIds);
         SaveSettingsIfReady();
     }
 
-    private static void PersistSensorVisibilitySettings()
+    private static void PersistSensorVisibilitySettings(IReadOnlyCollection<string> hiddenIds)
     {
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "WindowsSystemMonitor", "settings-hub.json");
@@ -215,7 +215,7 @@ public partial class MainWindow : Window
                 ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? new()
                 : new Dictionary<string, string>();
             foreach (var sensor in DefaultSensorCatalog.Create())
-                values[$"sensors.visible.{sensor.Id}"] = "true";
+                values[$"sensors.visible.{sensor.Id}"] = hiddenIds.Contains(sensor.Id) ? "false" : "true";
             File.WriteAllText(path, JsonSerializer.Serialize(values, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
