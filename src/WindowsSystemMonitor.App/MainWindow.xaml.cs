@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private bool _dragLocked;
     private SystemTelemetryService? _telemetry;
     private Forms.NotifyIcon? _trayIcon;
+    private Forms.ContextMenuStrip? _trayMenu;
 
     public ObservableCollection<MetricRow> Metrics { get; } = [];
 
@@ -280,13 +281,16 @@ public partial class MainWindow : Window
                 _trayIcon.Dispose();
                 _trayIcon = null;
             }
+            _trayMenu?.Dispose();
+            _trayMenu = null;
             return;
         }
 
         if (_trayIcon is not null)
             return;
 
-        var menu = new Forms.ContextMenuStrip();
+        _trayMenu = new Forms.ContextMenuStrip();
+        var menu = _trayMenu;
         var showItem = new Forms.ToolStripMenuItem("Показать виджет");
         showItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ShowWidget));
         var hideItem = new Forms.ToolStripMenuItem("Скрыть виджет");
@@ -319,6 +323,38 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
         Activate();
+    }
+            }
+            return;
+        }
+
+        if (_trayIcon is not null)
+            return;
+
+        var menu = new Forms.ContextMenuStrip();
+        var showItem = new Forms.ToolStripMenuItem("Показать виджет");
+        showItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ShowWidget));
+        var hideItem = new Forms.ToolStripMenuItem("Скрыть виджет");
+        hideItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(Hide));
+        var settingsItem = new Forms.ToolStripMenuItem("Настройки");
+        settingsItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(OpenSettingsWindow));
+        var exitItem = new Forms.ToolStripMenuItem("Выход");
+        exitItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(Close));
+        menu.Items.Add(showItem);
+        menu.Items.Add(hideItem);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(settingsItem);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add(exitItem);
+
+        _trayIcon = new Forms.NotifyIcon
+        {
+            Text = "Системный монитор",
+            Icon = Drawing.SystemIcons.Application,
+            ContextMenuStrip = menu,
+            Visible = true
+        };
+        _trayIcon.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(ShowWidget));
     }
 
     private async Task OpenSensorCatalogAsync()
