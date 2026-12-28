@@ -117,20 +117,22 @@
     root.style.setProperty("--icon-scale", displaySettings.icons === "Маленький" ? ".82" : displaySettings.icons === "Большой" ? "1.2" : "1");
     root.style.setProperty("--motion-duration", displaySettings.animations ? ".16s" : "0s");
 
+    let blur = "28px";
+    let alpha = ".84";
     if (displaySettings.material === "Сплошной") {
-      root.style.setProperty("--blur-size", "0px");
-      root.style.setProperty("--panel-background", "rgba(12, 18, 32, .98)");
+      blur = "0px";
+      alpha = ".98";
     } else if (displaySettings.material === "Системный эффект") {
-      root.style.setProperty("--blur-size", "38px");
-      root.style.setProperty("--panel-background", "rgba(12, 18, 32, .72)");
-    } else {
-      root.style.setProperty("--blur-size", "28px");
-      root.style.setProperty("--panel-background", "rgba(12, 18, 32, .84)");
+      blur = "38px";
+      alpha = ".72";
     }
+    root.style.setProperty("--blur-size", blur);
 
     const light = displaySettings.theme === "Светлая" ||
       (displaySettings.theme === "Системная" && window.matchMedia &&
        window.matchMedia("(prefers-color-scheme: light)").matches);
+    const backgroundRgb = light ? "245, 248, 255" : "12, 18, 32";
+    root.style.setProperty("--panel-background", "rgba(" + backgroundRgb + ", " + alpha + ")");
     widget.dataset.theme = light ? "light" : "dark";
   }
 
