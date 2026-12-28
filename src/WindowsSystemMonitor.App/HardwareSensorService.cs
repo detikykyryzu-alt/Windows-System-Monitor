@@ -72,7 +72,6 @@ public sealed class HardwareSensorService : IDisposable
             var gpuTemperatures = new List<float>();
             var gpuLoads = new List<float>();
             var storageTemperatures = new List<float>();
-            var fanSpeeds = new List<float>();
             var gpuMemoryGb = new List<float>();
 
             VisitHardware(computer.Hardware, hardware =>
@@ -89,7 +88,9 @@ public sealed class HardwareSensorService : IDisposable
                     var id = CreateStableId(hardware.Identifier.ToString(), sensor.Identifier.ToString());
                     var descriptor = new HardwareSensorDescriptor(
                         id,
-                        $"{hardware.Name} • {sensor.Name}",
+                        sensorType == "Fan"
+                            ? $"Вентилятор: {hardware.Name} — {sensor.Name}"
+                            : $"{hardware.Name} • {sensor.Name}",
                         hardware.Name,
                         category,
                         GetUnit(sensorType),
@@ -129,8 +130,6 @@ public sealed class HardwareSensorService : IDisposable
                         !sensor.Name.Contains("critical", StringComparison.OrdinalIgnoreCase) &&
                         !sensor.Name.Contains("threshold", StringComparison.OrdinalIgnoreCase))
                         storageTemperatures.Add(value);
-                    if (sensorType == "Fan" && value > 0)
-                        fanSpeeds.Add(value);
                 }
             });
 
@@ -145,7 +144,6 @@ public sealed class HardwareSensorService : IDisposable
             AddMaximum(samples, "gpu.temperature", gpuTemperatures, "°C", "LibreHardwareMonitor");
             AddMaximum(samples, "gpu.load", gpuLoads, "%", "LibreHardwareMonitor");
             AddMaximum(samples, "storage.temperature", storageTemperatures, "°C", "LibreHardwareMonitor");
-            AddMaximum(samples, "cooling.fan-speed", fanSpeeds, "об/мин", "LibreHardwareMonitor");
             AddMaximum(samples, "gpu.memory", gpuMemoryGb, "ГБ", "LibreHardwareMonitor");
             Status = $"LibreHardwareMonitor: обнаружено датчиков — {sensorCatalog.Count}";
         }
