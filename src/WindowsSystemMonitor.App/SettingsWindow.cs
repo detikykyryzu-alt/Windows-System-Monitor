@@ -264,7 +264,7 @@ public sealed class SettingsWindow : Window
             Check("diagnostics.sensors","Доступные температуры, частоты и вентиляторы","true","Только реальные датчики."),
             Check("diagnostics.errors","Ошибки провайдеров","true","Причины отказов."),
             Check("diagnostics.log","Журнал приложения","true","Локальные записи событий."),
-            Check("diagnostics.report","Диагностический отчёт","true","Сбор сведений для анализа."),
+            new Item("diagnostics.report","Сформировать диагностический отчёт","action","","Экспортировать JSON с версиями, параметрами виджета, настройками и обнаруженными датчиками."),
             Check("diagnostics.approval","Не менять систему без подтверждения","true","Без скрытых изменений Windows/драйверов/служб.")])
     ];
 }
