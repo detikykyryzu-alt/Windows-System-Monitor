@@ -57,6 +57,11 @@ public partial class MainWindow : Window
             _isReady = true;
             _telemetry = new SystemTelemetryService();
             _telemetry.SamplesUpdated += ApplyTelemetrySamples;
+            var interval = LoadStringSetting("performance.interval", "1000 мс") switch
+            {
+                "500 мс" => 500, "2000 мс" => 2000, "5000 мс" => 5000, _ => 1000
+            };
+            _telemetry.SetInterval(TimeSpan.FromMilliseconds(interval));
             _telemetry.Start();
         };
         SizeChanged += (_, _) => SaveSettingsIfReady();
@@ -110,6 +115,11 @@ public partial class MainWindow : Window
         ApplyCardStyle(cornerRadius: LoadNumericSetting("appearance.radius", 10),
             spacing: LoadNumericSetting("layout.spacing", 8),
             minHeight: LoadNumericSetting("layout.height", 92));
+        var borderAlpha = (byte)Math.Clamp(LoadNumericSetting("appearance.border", 45) * 2.2, 0, 220);
+        WidgetSurface.BorderBrush = new SolidColorBrush(Color.FromArgb(borderAlpha, 84, 100, 130));
+        var preferredSide = LoadStringSetting("layout.side", "");
+        if (preferredSide == "Слева") Left = SystemParameters.WorkArea.Left + 18;
+        else if (preferredSide == "Справа") Left = SystemParameters.WorkArea.Right - Width - 18;
         TransparencySlider.Value = transparency * 100;
         WidgetSurface.Opacity = transparency;
         TransparencyValue.Text = $"{transparency * 100:0}%";
@@ -300,6 +310,22 @@ public partial class MainWindow : Window
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
             return [];
+        }
+    }
+
+    private static string LoadStringSetting(string key, string fallback)
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "WindowsSystemMonitor", "settings-hub.json");
+        try
+        {
+            if (!File.Exists(path)) return fallback;
+            var values = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path));
+            return values is not null && values.TryGetValue(key, out var value) ? value : fallback;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return fallback;
         }
     }
 
