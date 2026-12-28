@@ -2,6 +2,7 @@
   "use strict";
 
   const root = document.documentElement;
+  const widget = document.getElementById("widget");
   const metricsRoot = document.getElementById("metrics");
   const statusText = document.getElementById("statusText");
   const footer = document.querySelector(".footer");
@@ -18,7 +19,15 @@
     temperatureUnits: "Авто",
     showUnavailable: true,
     historyPeriodSeconds: 60,
-    graphIntervalMs: 1000
+    graphIntervalMs: 1000,
+    theme: "Тёмная",
+    accent: "Сине-фиолетовый",
+    material: "Полупрозрачный",
+    radius: 10,
+    border: 45,
+    font: "Средний",
+    icons: "Средний",
+    animations: true
   };
   const defaultAccents = {
     "Процессор": "#78b9e8",
@@ -85,7 +94,44 @@
   }
 
   function accentFor(metric) {
+    if (metric.category === "Процессор") return "var(--accent)";
+    if (metric.category === "Видеокарта") return "var(--accent-violet)";
     return defaultAccents[metric.category] || "#9baed0";
+  }
+
+  function applyVisualSettings() {
+    const palettes = {
+      "Сине-фиолетовый": ["#8faeff", "#b09bff"],
+      "Синий": ["#65aaff", "#82c5ff"],
+      "Фиолетовый": ["#a28aff", "#c09cff"],
+      "Зелёный": ["#68cfa9", "#91e0bf"],
+      "Пользовательский": ["#8faeff", "#b09bff"]
+    };
+    const palette = palettes[displaySettings.accent] || palettes["Сине-фиолетовый"];
+    root.style.setProperty("--accent", palette[0]);
+    root.style.setProperty("--accent-violet", palette[1]);
+    root.style.setProperty("--card-radius", displaySettings.radius + "px");
+    root.style.setProperty("--panel-radius", (displaySettings.radius + 7) + "px");
+    root.style.setProperty("--border-alpha", (displaySettings.border / 100).toFixed(2));
+    root.style.setProperty("--font-scale", displaySettings.font === "Маленький" ? ".9" : displaySettings.font === "Большой" ? "1.12" : "1");
+    root.style.setProperty("--icon-scale", displaySettings.icons === "Маленький" ? ".82" : displaySettings.icons === "Большой" ? "1.2" : "1");
+    root.style.setProperty("--motion-duration", displaySettings.animations ? ".16s" : "0s");
+
+    if (displaySettings.material === "Сплошной") {
+      root.style.setProperty("--blur-size", "0px");
+      root.style.setProperty("--panel-background", "rgba(12, 18, 32, .98)");
+    } else if (displaySettings.material === "Системный эффект") {
+      root.style.setProperty("--blur-size", "38px");
+      root.style.setProperty("--panel-background", "rgba(12, 18, 32, .72)");
+    } else {
+      root.style.setProperty("--blur-size", "28px");
+      root.style.setProperty("--panel-background", "rgba(12, 18, 32, .84)");
+    }
+
+    const light = displaySettings.theme === "Светлая" ||
+      (displaySettings.theme === "Системная" && window.matchMedia &&
+       window.matchMedia("(prefers-color-scheme: light)").matches);
+    widget.dataset.theme = light ? "light" : "dark";
   }
 
   function temperatureDisplay(metric) {
