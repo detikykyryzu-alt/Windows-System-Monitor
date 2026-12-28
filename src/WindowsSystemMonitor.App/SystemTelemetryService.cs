@@ -151,10 +151,10 @@ public sealed class SystemTelemetryService : IDisposable
         {
             bytes = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(network => network.OperationalStatus == OperationalStatus.Up &&
-                                  network.NetworkInterfaceType is NetworkInterfaceType.Ethernet
+                                  (network.NetworkInterfaceType is NetworkInterfaceType.Ethernet
                                       or NetworkInterfaceType.FastEthernetT
                                       or NetworkInterfaceType.GigabitEthernet
-                                      or NetworkInterfaceType.Wireless80211 &&
+                                      or NetworkInterfaceType.Wireless80211) &&
                                   !IsVirtualOrTunnelAdapter(network))
                 .Sum(network =>
                 {
