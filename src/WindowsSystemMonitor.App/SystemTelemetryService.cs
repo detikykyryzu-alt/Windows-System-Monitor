@@ -24,6 +24,11 @@ public sealed class SystemTelemetryService : IDisposable
         timer.Tick += (_, _) => Poll();
     }
 
+    public void SetInterval(TimeSpan interval)
+    {
+        timer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(interval.TotalMilliseconds, 250, 10000));
+    }
+
     public void Start()
     {
         Poll();
