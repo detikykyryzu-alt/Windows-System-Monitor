@@ -1034,7 +1034,7 @@ public partial class WebView2PrototypeWindow : Window
         try
         {
             using var runKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(
-                @"Software\\Microsoft\\Windows\\CurrentVersion\\Run", writable: true);
+                @"Software\Microsoft\Windows\CurrentVersion\Run", writable: true);
             if (runKey is null)
                 return;
 
@@ -1044,7 +1044,7 @@ public partial class WebView2PrototypeWindow : Window
                 var showAfterLogin = !settings.TryGetValue("general.login", out var loginValue) ||
                                      !bool.TryParse(loginValue, out var show) || show;
                 var arguments = showAfterLogin ? "--webview2-prototype" : "--start-hidden --webview2-prototype";
-                runKey.SetValue("WindowsSystemMonitor", $"\\\"{executable}\\\" {arguments}");
+                runKey.SetValue("WindowsSystemMonitor", $"\"{executable}\" {arguments}");
             }
             else
             {
