@@ -331,9 +331,12 @@ public partial class MainWindow : Window
         if (_telemetry is null)
             return;
 
+        // Read and parse the settings file once per synchronization pass, not once per sensor.
+        var visibility = LoadSettingsHubValues();
         foreach (var sensor in _telemetry.SensorCatalog)
         {
-            if (!LoadBooleanSetting($"sensors.visible.{sensor.Id}") ||
+            if (!visibility.TryGetValue($"sensors.visible.{sensor.Id}", out var saved) ||
+                !bool.TryParse(saved, out var isVisible) || !isVisible ||
                 Metrics.Any(metric => metric.Id == sensor.Id))
                 continue;
 
@@ -510,6 +513,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private static Dictionary<string, string> LoadSettingsHubValues()
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "WindowsSystemMonitor", "settings-hub.json");
+        try
+        {
+            if (!File.Exists(path))
+                return new Dictionary<string, string>(StringComparer.Ordinal);
+            return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path))
+                   ?? new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+    }
+
     private static string LoadStringSetting(string key, string fallback)
     {
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -674,10 +694,12 @@ public partial class MainWindow : Window
                 return;
 
             Directory.CreateDirectory(directory);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(_settings, new JsonSerializerOptions
+            var temporaryPath = SettingsPath + ".tmp";
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(_settings, new JsonSerializerOptions
             {
                 WriteIndented = true
             }));
+            File.Move(temporaryPath, SettingsPath, true);
         }
         catch (IOException)
         {
