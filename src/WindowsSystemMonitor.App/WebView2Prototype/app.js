@@ -11,7 +11,15 @@
   const catalogSearch = document.getElementById("catalogSearch");
   const catalogCategory = document.getElementById("catalogCategory");
   const history = new Map();
+  const lastRecorded = new Map();
   const cards = new Map();
+  const displaySettings = {
+    cardFormat: "Авто",
+    temperatureUnits: "Авто",
+    showUnavailable: true,
+    historyPeriodSeconds: 60,
+    graphIntervalMs: 1000
+  };
   const defaultAccents = {
     "Процессор": "#78b9e8",
     "Видеокарта": "#b09bff",
@@ -46,6 +54,24 @@
     localStorage.setItem("prototype.cardOrder", JSON.stringify(orderedIds));
   }
 
+  function isVisible(metric) {
+    return metric.visible === true;
+  }
+
+  function isCardDisplayed(metric) {
+    return isVisible(metric) && (displaySettings.showUnavailable || metric.available);
+  }
+
+  function normalizeOrder() {
+    const available = allMetrics.filter(isVisible).map(metric => metric.id);
+    const availableSet = new Set(available);
+    orderedIds = orderedIds.filter(id => availableSet.has(id));
+    for (const id of available) {
+      if (!orderedIds.includes(id)) orderedIds.push(id);
+    }
+    saveOrder();
+  }
+
   function iconFor(metric) {
     if (metric.sensorType === "Fan") return "◌";
     if (metric.sensorType === "Temperature") return "♨";
@@ -62,18 +88,15 @@
     return defaultAccents[metric.category] || "#9baed0";
   }
 
-  function isVisible(metric) {
-    return metric.visible === true;
-  }
-
-  function normalizeOrder() {
-    const available = allMetrics.filter(isVisible).map(metric => metric.id);
-    const availableSet = new Set(available);
-    orderedIds = orderedIds.filter(id => availableSet.has(id));
-    for (const id of available) {
-      if (!orderedIds.includes(id)) orderedIds.push(id);
-    }
-    saveOrder();
+  function temperatureDisplay(metric) {
+    const raw = Number(String(metric.value).replace(",", "."));
+    if (!Number.isFinite(raw) || metric.unit !== "°C")
+      return { value: metric.value, unit: metric.unit || "" };
+    if (displaySettings.temperatureUnits === "Фаренгейт")
+      return { value: (raw * 9 / 5 + 32).toFixed(1), unit: "°F" };
+    if (displaySettings.temperatureUnits === "Кельвин")
+      return { value: (raw + 273.15).toFixed(1), unit: "K" };
+    return { value: metric.value, unit: "°C" };
   }
 
   function createCard(metric) {
@@ -123,21 +146,31 @@
     card.addEventListener("drop", onDrop);
     card.addEventListener("dragend", onDragEnd);
     cards.set(metric.id, { card, value, unit, state, line, glow });
+    applyCardFormat(card);
     return card;
   }
 
+  function applyCardFormat(card) {
+    card.classList.toggle("format-number", displaySettings.cardFormat === "Число");
+    card.classList.toggle("format-graph", displaySettings.cardFormat === "График");
+  }
+
   function drawChart(id, target) {
-    const points = history.get(id) || [];
+    const now = Date.now();
+    const cutoff = now - displaySettings.historyPeriodSeconds * 1000;
+    const points = (history.get(id) || []).filter(point => point.time >= cutoff);
+    history.set(id, points);
     if (points.length < 2) {
       target.line.setAttribute("points", "");
       target.glow.setAttribute("points", "");
       return;
     }
-    const min = Math.min(...points);
-    const max = Math.max(...points);
+    const values = points.map(point => point.value);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
     const range = Math.max(max - min, 0.001);
-    const coords = points.map((point, index) => {
-      const x = index * 100 / (points.length - 1);
+    const coords = values.map((point, index) => {
+      const x = index * 100 / (values.length - 1);
       const y = 24 - ((point - min) / range) * 19;
       return x.toFixed(1) + "," + y.toFixed(1);
     }).join(" ");
@@ -148,23 +181,29 @@
   function updateMetric(metric) {
     const target = cards.get(metric.id);
     if (!target) return;
-    target.value.textContent = metric.available ? metric.value : "—";
-    target.unit.textContent = metric.unit || "";
+    const display = metric.available ? temperatureDisplay(metric) : { value: "—", unit: metric.unit || "" };
+    target.value.textContent = display.value;
+    target.unit.textContent = display.unit;
     target.state.textContent = metric.state || (metric.available ? "Датчик доступен" : "Нет актуального показания");
     target.card.classList.toggle("unavailable", !metric.available);
+    applyCardFormat(target.card);
 
     if (metric.available) {
       const numeric = Number(String(metric.value).replace(",", "."));
       if (Number.isFinite(numeric)) {
-        const points = history.get(metric.id) || [];
-        points.push(numeric);
-        if (points.length > 60) points.shift();
-        history.set(metric.id, points);
+        const now = Date.now();
+        const last = lastRecorded.get(metric.id) || 0;
+        if (now - last >= displaySettings.graphIntervalMs) {
+          const points = history.get(metric.id) || [];
+          points.push({ time: now, value: numeric });
+          const cutoff = now - displaySettings.historyPeriodSeconds * 1000;
+          while (points.length && points[0].time < cutoff) points.shift();
+          if (points.length > 240) points.splice(0, points.length - 240);
+          history.set(metric.id, points);
+          lastRecorded.set(metric.id, now);
+        }
         drawChart(metric.id, target);
       }
-    } else {
-      history.delete(metric.id);
-      drawChart(metric.id, target);
     }
   }
 
@@ -174,11 +213,11 @@
     metricsRoot.replaceChildren();
     for (const id of orderedIds) {
       const metric = metricsById.get(id);
-      if (!metric || !isVisible(metric)) continue;
+      if (!metric || !isCardDisplayed(metric)) continue;
       metricsRoot.append(createCard(metric));
     }
     for (const metric of allMetrics) {
-      if (isVisible(metric)) updateMetric(metric);
+      if (isCardDisplayed(metric)) updateMetric(metric);
     }
   }
 
@@ -265,7 +304,7 @@
       catalogList.append(label);
     }
     const visibleCount = allMetrics.filter(isVisible).length;
-    catalogCount.textContent = "Обнаружено: " + allMetrics.length + " · На ленте: " + visibleCount;
+    catalogCount.textContent = "Обнаружено: " + allMetrics.length + " · Выбрано: " + visibleCount;
   }
 
   function applyAppearanceSettings(settings) {
@@ -280,6 +319,15 @@
     root.style.setProperty("--panel-alpha", (Number(panel.value) / 100).toFixed(2));
     root.style.setProperty("--card-alpha", (Number(card.value) / 100).toFixed(2));
     root.style.setProperty("--card-gap", Number(gap.value) + "px");
+
+    displaySettings.cardFormat = settings.cardFormat || "Авто";
+    displaySettings.temperatureUnits = settings.temperatureUnits || "Авто";
+    displaySettings.showUnavailable = settings.showUnavailable !== false;
+    displaySettings.historyPeriodSeconds = Number(settings.historyPeriodSeconds) || 60;
+    displaySettings.graphIntervalMs = Number(settings.graphIntervalMs) || 1000;
+    document.getElementById("cardFormat").value = displaySettings.cardFormat;
+    document.getElementById("temperatureUnits").value = displaySettings.temperatureUnits;
+    document.getElementById("showUnavailable").checked = displaySettings.showUnavailable;
   }
 
   function bindRange(id, variable, key, scale) {
@@ -315,6 +363,22 @@
   bindRange("cardOpacity", "--card-alpha", "appearance.cardOpacity", value => (value / 100).toFixed(2));
   bindRange("cardGap", "--card-gap", "layout.spacing", value => value + "px");
 
+  document.getElementById("cardFormat").addEventListener("change", event => {
+    displaySettings.cardFormat = event.target.value;
+    postToHost({ type: "appearanceSetting", key: "cards.format", value: event.target.value });
+    for (const { card } of cards.values()) applyCardFormat(card);
+  });
+  document.getElementById("temperatureUnits").addEventListener("change", event => {
+    displaySettings.temperatureUnits = event.target.value;
+    postToHost({ type: "appearanceSetting", key: "sensors.units", value: event.target.value });
+    for (const metric of allMetrics) updateMetric(metric);
+  });
+  document.getElementById("showUnavailable").addEventListener("change", event => {
+    displaySettings.showUnavailable = event.target.checked;
+    postToHost({ type: "appearanceSetting", key: "sensors.unavailable", value: String(event.target.checked) });
+    renderCards();
+  });
+
   if (window.chrome && window.chrome.webview) {
     window.chrome.webview.addEventListener("message", event => {
       const message = event.data;
@@ -322,18 +386,22 @@
         const previousSignature = catalogSignature;
         allMetrics = Array.isArray(message.metrics) ? message.metrics : [];
         metricsById = new Map(allMetrics.map(metric => [metric.id, metric]));
-        catalogSignature = allMetrics.map(metric => metric.id + ":" + metric.visible + ":" + metric.name).join("|");
+        catalogSignature = allMetrics.map(metric =>
+          [metric.id, metric.visible, metric.name, metric.available].join(":")).join("|");
         applyAppearanceSettings(message.settings);
         if (catalogSignature !== previousSignature) {
           renderCategoryOptions();
           renderCards();
           if (catalogVisible) renderCatalog();
         } else {
-          for (const metric of allMetrics) updateMetric(metric);
+          for (const metric of allMetrics) {
+            if (isCardDisplayed(metric)) updateMetric(metric);
+          }
         }
-        const active = allMetrics.filter(metric => metric.available && metric.visible).length;
+        const active = allMetrics.filter(metric => metric.available && isCardDisplayed(metric)).length;
+        const shown = allMetrics.filter(isCardDisplayed).length;
         statusText.textContent = (message.providerStatus || "Мониторинг активен") +
-          " · показаний: " + active + "/" + allMetrics.filter(isVisible).length;
+          " · показаний: " + active + "/" + shown;
         footer.classList.remove("error");
       } else if (message.type === "telemetry-error" || message.type === "settings-error") {
         statusText.textContent = message.message || "Ошибка телеметрии";
